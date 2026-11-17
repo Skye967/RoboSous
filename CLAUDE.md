@@ -1,0 +1,118 @@
+# CLAUDE.md
+
+Guidance for Claude Code working in this repo.
+
+## What this is
+
+RoboSous, a phone-first prep-forecasting app for restaurant kitchens. Each morning it
+tells the sous chef how many covers to expect tonight and what to prep, from
+reservations, past sales, weather and what's already on hand. The MVP is a demo a
+working chef would recognise as real. How the pieces fit is in
+[ARCHITECTURE.md](ARCHITECTURE.md).
+
+Planning and process live **outside** the repo, in the parent directory:
+
+| File              | What                                                        |
+| ----------------- | ----------------------------------------------------------- |
+| `../DEVOPS.md`    | The work process, end to end. **Follow it for every task.** |
+| `../TASKS.md`     | Build plan: task order, branch names, done-when lines       |
+| `../DECISIONS.md` | Why the project is built this way                           |
+
+Claude builds; Skye reviews. Ask before every commit and again before every push.
+
+## Stack
+
+@AGENTS.md
+
+Next.js 16 (App Router), TypeScript, Tailwind 4. Deployed on Vercel.
+
+**Package manager is `bun`.** Never run `npm`/`pnpm`/`yarn` here — it creates a
+competing lockfile. Use `bun install`, `bun add`, `bun run dev`, `bun run build`, and
+`bunx` instead of `npx`.
+
+Tailwind 4 is configured in CSS (`@theme` in `app/globals.css`); there is no
+`tailwind.config`.
+
+## The bar
+
+Modern best practice for the stack, secure by default, and not over-engineered: the
+simplest design that meets the task, nothing speculative, no abstraction until a
+second caller needs it. Don't add a dependency for something a few lines would do.
+
+## Security
+
+- **Validate at every boundary.** Anything from a request, form, CSV upload or third-party
+  API is untrusted until parsed against a schema. Server Actions and route handlers
+  check their input themselves; the UI's checks are a convenience, not a guard.
+- **Database access only through Drizzle**, which parameterises every query. No string-built
+  SQL.
+- **Server-only code stays on the server.** Modules that touch the database or secrets
+  import `server-only`, so a client import fails the build.
+- **Errors shown to users carry no internals** — no stack traces, SQL or env values.
+
+## Secrets
+
+Keys and connection strings come from env, never the source. Real values go in
+`.env.local`, which is gitignored; `.env.example` lists every variable with
+placeholders only. Never commit a filled-in env file or print a real key into a commit,
+comment, or PR body. Preview and production read the Vercel project's environment
+variables, not `.env.local` — a new variable has to be added there before a preview
+build can use it.
+
+## Code style
+
+Match surrounding code. Don't introduce a second way to do something that already has
+one.
+
+## Docs in the repo
+
+`CLAUDE.md` (how to work here) and `ARCHITECTURE.md` (how the app fits together) are
+updated in the same branch as any change that makes them wrong. A task that adds a
+folder, a table, a data flow or a command checks both before it's done.
+
+### Comments
+
+**A comment is what the code cannot say. Short because history is gone, not because
+detail is.** Length is an output of the filter below, not a budget: cutting mechanism to
+hit a length is how a comment turns into a pointer.
+
+**Keep** — the four things a comment is for, each answered _in the code_:
+
+1. **Why this shape?** — the constraint that rules out the obvious simpler version.
+2. **How does it work?** — the mechanism, when it spans more than the reader can see at
+   once. Mechanism, never a restatement of the line beneath it.
+3. **What is still true but not visible?** — a live limitation, an invariant, an
+   accepted cost, stated as a fact rather than pointed at.
+4. **What else must change with it?** — a coupling nothing enforces. This one _is_ a
+   reference, and must name a real symbol.
+
+**Cut** — history (what the code used to be, what was tried, which bug prompted it),
+provenance (task ids, PR numbers), restatement, and reassurance ("note that",
+"obviously", "this is safe").
+
+**Three things earn a reference:** a symbol; a fact already stated and then sourced; or
+an invariant — but only from a doc that ships with the code, such as `ARCHITECTURE.md`
+or a migration. `../TASKS.md` and `../DECISIONS.md` live outside the repo and a
+contributor cannot open them, so an invariant sitting there is moved in, not cited.
+State the invariant, then name the doc — never the name alone.
+
+**Two tests.**
+
+_Cover and reread_ — does it explain itself? Cover every reference except the couplings
+and ask whether you can still understand the code. If not, the comment is broken.
+
+_Check, don't recall_ — is it true? Verify every claim about anything outside this file
+against that thing as you write it. Two shapes account for nearly every false comment:
+
+- An **absolute** — only, never, every, nothing, the one, guarantees — which a single
+  counterexample falsifies. If you have not checked exhaustively, weaken it: the weaker
+  sentence is usually shorter and always truer.
+- A **named reference** — open the file and find the sentence. Existence is not support;
+  a heading can be present and still not carry your point. Schema objects are
+  cumulative, so read the latest migration that touches one, not the one that created
+  it.
+
+**Name the coupling; don't describe the guard.** _"Mirrors `forecast.ts`'s
+`SHOW_RATE`"_ is a fact a reader can check. _"TestX catches an edit here"_ is a claim
+about program behaviour that drifts the moment either side moves, and the test's own
+name already carries it. If you do name a guard, you have run it and watched it fail.

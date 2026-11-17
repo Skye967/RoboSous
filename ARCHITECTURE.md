@@ -1,0 +1,64 @@
+# Architecture
+
+How RoboSous fits together. Sections marked **(planned)** describe structure that
+doesn't exist in the code yet; each is rewritten to match the code when it lands.
+
+## Today
+
+A fresh Next.js 16 App Router app: `app/layout.tsx` and a placeholder `app/page.tsx`.
+No database, no data, no screens yet.
+
+## Shape of the app (planned)
+
+One Next.js app serves three things: phone screens for the daily routine (Today,
+Adjust, Count, Prep, Sales), tablet screens for Setup, and a printable prep sheet.
+
+```
+POS CSV ─┐                      ┌─ Today / Adjust   (covers forecast)
+Weather ─┼─▶ Postgres (Neon) ──▶├─ Count            (on-hand by container)
+Chef     ┘     via Drizzle      └─ Prep / Print     (batches to make)
+```
+
+- **Forecast logic is plain functions** with no I/O: covers and prep amounts in, numbers
+  out. Screens and Server Actions call them; tests cover them directly.
+- **Reads happen in Server Components; writes in Server Actions.** Each action
+  validates its input before touching the database.
+- **The database is the only state.** There is no client-side store beyond form state.
+
+## Data (planned)
+
+Ten Postgres tables in three groups. The restaurant is the umbrella; only the four
+tables directly under it carry `restaurant_id`.
+
+| Group                      | Tables                                                        |
+| -------------------------- | ------------------------------------------------------------- |
+| Setup, set once            | `restaurant`, `dish`, `recipe`, `dish_component`              |
+| Anticipated, each morning  | `service_forecast`, `item_count`, `prep_list`, `prep_item`    |
+| Recorded, after service    | `service_record`, `dish_sale`                                 |
+
+Invariants the code relies on:
+
+- **A forecast and a record for the same night match on restaurant + date + service**,
+  not a foreign key, because imported history has no forecast.
+- **App and chef values come in pairs on the forecast side** (`walk_ins_app` /
+  `walk_ins_chef`, `batches_app` / `batches_chef`, …). The chef column is null until
+  edited; "Reset to app" sets it back to null.
+- **Counts, pars and prep amounts are in the recipe's container** (e.g. ⅓ pan 6", qt
+  deli). Servings per container = `servings_per_batch` ÷ `containers_per_batch`.
+- **No `item_count` row means not counted**, which the prep math treats as 0 on hand.
+- **The raw POS report is kept as `jsonb` and never edited**; anything the forecast
+  reads is a real column.
+
+## Forecast rules (planned)
+
+- **Covers** = reservations × show rate + walk-ins, where walk-ins are that weekday's
+  average, less a fixed amount when the patio is closed and another in rain or storm.
+  The show rate and both adjustments are named constants until there is enough history
+  to measure them.
+- **Forecast recipes:** need = dishes forecast × servings per plate. With a minimum
+  before service, the target is the higher of need and minimum. Shortfall = target − on
+  hand.
+- **Par recipes** (condiments): below "prep when below", or with no minimum set, make
+  back up to par. Their use never reaches the POS, so dish sales don't drive them.
+- **Batches:** a shortfall of ½ batch or less rounds up to ½; anything more rounds up to
+  whole batches.
