@@ -10,8 +10,8 @@ A Next.js 16 App Router app: `app/layout.tsx` loads the fonts and a placeholder
 variables in `app/globals.css`. shadcn/ui components are in `components/ui`. Drizzle
 is set up for Neon Postgres: the schema is `db/schema.ts`, drizzle-kit generates
 migrations from it into `drizzle/` (configured in `drizzle.config.ts`), and
-`db/migrate.ts` applies them. There is no app-side database client yet. No tables, no
-data, no screens yet.
+`db/migrate.ts` applies them. The four setup tables exist; there is no app-side
+database client yet. No data, no screens yet.
 
 ## Shape of the app (planned)
 
@@ -30,10 +30,11 @@ Chef     ┘     via Drizzle      └─ Prep / Print     (batches to make)
   validates its input before touching the database.
 - **The database is the only state.** There is no client-side store beyond form state.
 
-## Data (planned)
+## Data
 
 Ten Postgres tables in three groups. The restaurant is the umbrella; only the four
-tables directly under it carry `restaurant_id`.
+tables directly under it carry `restaurant_id`. The setup group is in `db/schema.ts`;
+the other two are **(planned)**.
 
 | Group                     | Tables                                                     |
 | ------------------------- | ---------------------------------------------------------- |
@@ -43,15 +44,23 @@ tables directly under it carry `restaurant_id`.
 
 Invariants the code relies on:
 
-- **A forecast and a record for the same night match on restaurant + date + service**,
-  not a foreign key, because imported history has no forecast.
-- **App and chef values come in pairs on the forecast side** (`walk_ins_app` /
+- **(planned) A forecast and a record for the same night match on restaurant + date +
+  service**, not a foreign key, because imported history has no forecast.
+- **(planned) App and chef values come in pairs on the forecast side** (`walk_ins_app` /
   `walk_ins_chef`, `batches_app` / `batches_chef`, …). The chef column is null until
   edited; "Reset to app" sets it back to null.
 - **Counts, pars and prep amounts are in the recipe's container** (e.g. ⅓ pan 6", qt
   deli). Servings per container = `servings_per_batch` ÷ `containers_per_batch`.
-- **No `item_count` row means not counted**, which the prep math treats as 0 on hand.
-- **The raw POS report is kept as `jsonb` and never edited**; anything the forecast
+- **A recipe's `prep_type` decides which amounts it has**, enforced by the
+  `recipe_kind` check. A forecast recipe has `servings_per_batch`, and its optional
+  `par` is the minimum before service. A par recipe has no servings; `par` is what it
+  is made back up to, and the optional `min_level` is "prep when below".
+- **Dish components use forecast recipes only.** The database doesn't enforce it:
+  a composite foreign key would need `prep_type` copied onto `dish_component`, so
+  writing a component and switching a recipe with components to `par` both have to
+  check it.
+- **(planned) No `item_count` row means not counted**, which the prep math treats as 0 on hand.
+- **(planned) The raw POS report is kept as `jsonb` and never edited**; anything the forecast
   reads is a real column.
 
 ## Forecast rules (planned)
