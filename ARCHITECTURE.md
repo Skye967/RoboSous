@@ -30,11 +30,11 @@ Chef     ┘     via Drizzle      └─ Prep / Print     (batches to make)
 Ten Postgres tables in three groups. The restaurant is the umbrella; only the four
 tables directly under it carry `restaurant_id`.
 
-| Group                      | Tables                                                        |
-| -------------------------- | ------------------------------------------------------------- |
-| Setup, set once            | `restaurant`, `dish`, `recipe`, `dish_component`              |
-| Anticipated, each morning  | `service_forecast`, `item_count`, `prep_list`, `prep_item`    |
-| Recorded, after service    | `service_record`, `dish_sale`                                 |
+| Group                     | Tables                                                     |
+| ------------------------- | ---------------------------------------------------------- |
+| Setup, set once           | `restaurant`, `dish`, `recipe`, `dish_component`           |
+| Anticipated, each morning | `service_forecast`, `item_count`, `prep_list`, `prep_item` |
+| Recorded, after service   | `service_record`, `dish_sale`                              |
 
 Invariants the code relies on:
 
