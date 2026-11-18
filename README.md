@@ -7,11 +7,14 @@ prep, from reservations, past sales, weather and what's on hand.
 
 ```bash
 bun install
-bun run dev    # http://localhost:3000
+vercel env pull .env.local  # Vercel's Development variables into .env.local
+bun run dev                 # http://localhost:3000
 bun run build
 bun run lint
 bun run format
 bun run format:check
+bun run db:generate         # after changing db/schema.ts
+bun run db:migrate          # changes the database Preview and Production also use
 ```
 
 How it fits together: [ARCHITECTURE.md](ARCHITECTURE.md).
