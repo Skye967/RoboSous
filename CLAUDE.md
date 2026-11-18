@@ -64,6 +64,9 @@ build can use it.
 Match surrounding code. Don't introduce a second way to do something that already has
 one.
 
+Prettier owns formatting and Tailwind class order: run `bun run format` before
+committing, and don't hand-order classes.
+
 ## Docs in the repo
 
 `CLAUDE.md` (how to work here) and `ARCHITECTURE.md` (how the app fits together) are

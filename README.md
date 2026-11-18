@@ -10,6 +10,8 @@ bun install
 bun run dev    # http://localhost:3000
 bun run build
 bun run lint
+bun run format
+bun run format:check
 ```
 
 How it fits together: [ARCHITECTURE.md](ARCHITECTURE.md).
