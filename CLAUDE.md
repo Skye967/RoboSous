@@ -33,6 +33,21 @@ competing lockfile. Use `bun install`, `bun add`, `bun run dev`, `bun run build`
 Tailwind 4 is configured in CSS (`@theme` in `app/globals.css`); there is no
 `tailwind.config`.
 
+The design's colors are tokens in `app/globals.css`: style with their utilities
+(`bg-primary`, `text-muted-foreground`, `bg-sage-tint`), never hex values. Terracotta
+text uses `text-primary-text` (hover `text-primary-text-strong`): `text-primary` is
+4.2:1 on the background, below AA, so `primary` is for fills. White on a `primary`
+fill is 4.5:1, AA with nothing to spare, so never lighten it with opacity
+(`bg-primary/90` is 3.9:1); hover darkens to `bg-primary-text`. Quantities use
+`tabular-nums`. Titles and dates use `font-heading` (Fraunces); everything else is DM
+Sans by default.
+
+shadcn/ui components live in `components/ui`, added with `bunx shadcn add <name>`.
+They're generated code in the repo, so edit them to match the design. `shadcn add`
+asks before overwriting an existing file, including one it pulls in as a dependency
+(adding `dialog` rewrites `button.tsx`); answer no, and never pass `--overwrite`,
+which replaces them without asking.
+
 ## The bar
 
 Modern best practice for the stack, secure by default, and not over-engineered: the
