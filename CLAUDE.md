@@ -67,6 +67,9 @@ one.
 Prettier owns formatting and Tailwind class order: run `bun run format` before
 committing, and don't hand-order classes.
 
+CI (`.github/workflows/ci.yml`) runs `bun run lint`, `bun run format:check` and
+`bun run build` on every PR; run them before pushing.
+
 ## Docs in the repo
 
 `CLAUDE.md` (how to work here) and `ARCHITECTURE.md` (how the app fits together) are
