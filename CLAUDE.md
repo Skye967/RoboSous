@@ -42,6 +42,20 @@ fill is 4.5:1, AA with nothing to spare, so never lighten it with opacity
 `tabular-nums`. Titles and dates use `font-heading` (Fraunces); everything else is DM
 Sans by default.
 
+The database is Neon Postgres through Drizzle. Change the schema in `db/schema.ts`, run
+`bun run db:generate`, and commit everything it writes to `drizzle/`, `meta/` included.
+`bun run db:generate --custom` writes an empty migration for SQL Drizzle can't express.
+Use these scripts, not `bunx drizzle-kit`. `db:migrate` runs `db/migrate.ts`, because
+`drizzle-kit migrate` exits without printing why a migration failed. Both run under
+Bun, which reads `.env.local` (filled by `vercel env pull .env.local`) unless
+`NODE_ENV=test`, and a variable already set in your shell wins over it.
+
+Development, Preview and Production share one Neon database, so `bun run db:migrate`
+from any branch changes the live schema. It runs only migrations newer than the last
+one the database recorded, without comparing contents: an applied migration is final,
+so change it with a new one. Keep unmerged migrations to one branch at a time, since an
+older one is skipped without an error.
+
 shadcn/ui components live in `components/ui`, added with `bunx shadcn add <name>`.
 They're generated code in the repo, so edit them to match the design. `shadcn add`
 asks before overwriting an existing file, including one it pulls in as a dependency
@@ -82,8 +96,9 @@ one.
 Prettier owns formatting and Tailwind class order: run `bun run format` before
 committing, and don't hand-order classes.
 
-CI (`.github/workflows/ci.yml`) runs `bun run lint`, `bun run format:check` and
-`bun run build` on every PR; run them before pushing.
+CI (`.github/workflows/ci.yml`) runs `bun run lint` and `bun run format:check`, checks
+that `bun run db:generate` has nothing to write, and runs `bun run build` on every PR;
+run them before pushing.
 
 ## Docs in the repo
 

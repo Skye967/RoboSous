@@ -7,8 +7,11 @@ doesn't exist in the code yet; each is rewritten to match the code when it lands
 
 A Next.js 16 App Router app: `app/layout.tsx` loads the fonts and a placeholder
 `app/page.tsx` shows a button. The design tokens (colors, radius, fonts) are CSS
-variables in `app/globals.css`. shadcn/ui components are in `components/ui`. No
-database, no data, no screens yet.
+variables in `app/globals.css`. shadcn/ui components are in `components/ui`. Drizzle
+is set up for Neon Postgres: the schema is `db/schema.ts`, drizzle-kit generates
+migrations from it into `drizzle/` (configured in `drizzle.config.ts`), and
+`db/migrate.ts` applies them. There is no app-side database client yet. No tables, no
+data, no screens yet.
 
 ## Shape of the app (planned)
 
