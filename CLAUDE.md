@@ -56,6 +56,12 @@ one the database recorded, without comparing contents: an applied migration is f
 so change it with a new one. Keep unmerged migrations to one branch at a time, since an
 older one is skipped without an error.
 
+`bun run db:seed` runs `db/seed.ts`, which loads the demo bistro: its recipes, dishes
+and components, and the `NIGHTS` nights (in `db/seed.ts`) before the day it runs, with
+their sales. Like `db:migrate` it reads `.env.local`, so by default it writes to the
+shared live database. It does nothing if a restaurant already exists; to load it into another
+database, set `DATABASE_URL_UNPOOLED` in your shell.
+
 shadcn/ui components live in `components/ui`, added with `bunx shadcn add <name>`.
 They're generated code in the repo, so edit them to match the design. `shadcn add`
 asks before overwriting an existing file, including one it pulls in as a dependency

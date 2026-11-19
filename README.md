@@ -15,6 +15,7 @@ bun run format
 bun run format:check
 bun run db:generate         # after changing db/schema.ts
 bun run db:migrate          # changes the database Preview and Production also use
+bun run db:seed             # loads the demo bistro there too, unless a restaurant exists
 ```
 
 How it fits together: [ARCHITECTURE.md](ARCHITECTURE.md).
