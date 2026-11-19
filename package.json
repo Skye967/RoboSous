@@ -10,7 +10,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:generate": "bun --bun drizzle-kit generate",
-    "db:migrate": "bun db/migrate.ts"
+    "db:migrate": "bun db/migrate.ts",
+    "db:seed": "bun db/seed.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
