@@ -102,9 +102,12 @@ one.
 Prettier owns formatting and Tailwind class order: run `bun run format` before
 committing, and don't hand-order classes.
 
-CI (`.github/workflows/ci.yml`) runs `bun run lint` and `bun run format:check`, checks
-that `bun run db:generate` has nothing to write, and runs `bun run build` on every PR;
-run them before pushing.
+Tests are Vitest, run with `bun run test`. Not `bun test`: that is Bun's built-in
+runner, a different tool.
+
+CI (`.github/workflows/ci.yml`) runs `bun run lint`, `bun run format:check` and
+`bun run test`, checks that `bun run db:generate` has nothing to write, and runs
+`bun run build` on every PR; run them before pushing.
 
 ## Docs in the repo
 
