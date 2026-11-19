@@ -2,7 +2,7 @@
 
 How RoboSous fits together. Sections marked **(planned)** describe structure that
 doesn't exist in the code yet; each is rewritten to match the code when it lands. An
-inline (planned) marks the rest of its bullet.
+inline (planned) marks the rest of its bullet or paragraph.
 
 ## Today
 
@@ -14,11 +14,14 @@ migrations from it into `drizzle/` (configured in `drizzle.config.ts`), and
 `db/migrate.ts` applies them; both it and `db/seed.ts`, which loads the demo bistro,
 connect through `db/direct.ts`. All ten tables are in `db/schema.ts`, and their
 migrations in `drizzle/`; there is no app-side database client yet, and no screens.
+The covers forecast is plain functions in `lib/covers.ts`, tested beside it in
+`lib/covers.test.ts`.
 
-## Shape of the app (planned)
+## Shape of the app
 
-One Next.js app serves three things: phone screens for the daily routine (Today,
-Adjust, Count, Prep, Sales), tablet screens for Setup, and a printable prep sheet.
+(planned) One Next.js app serves three things: phone screens for the daily routine
+(Today, Adjust, Count, Prep, Sales), tablet screens for Setup, and a printable prep
+sheet, with data flowing like this:
 
 ```
 POS CSV ─┐                      ┌─ Today / Adjust   (covers forecast)
@@ -26,11 +29,12 @@ Weather ─┼─▶ Postgres (Neon) ──▶├─ Count            (on-hand b
 Chef     ┘     via Drizzle      └─ Prep / Print     (batches to make)
 ```
 
-- **Forecast logic is plain functions** with no I/O: covers and prep amounts in, numbers
-  out. Screens and Server Actions call them; tests cover them directly.
-- **Reads happen in Server Components; writes in Server Actions.** Each action
+- **Forecast logic is plain functions** with no I/O: plain data in, plain data out
+  (`lib/covers.ts`, tested beside it). (planned) Screens and Server Actions call them.
+- (planned) **Reads happen in Server Components; writes in Server Actions.** Each action
   validates its input before touching the database.
-- **The database is the only state.** There is no client-side store beyond form state.
+- (planned) **The database is the only state.** There is no client-side store beyond
+  form state.
 
 ## Data
 
@@ -52,10 +56,10 @@ Invariants the code relies on:
   `walk_ins_chef`, `batches_app` / `batches_chef`, …). A null chef column means not
   overridden. (planned) "Reset to app" sets it back to null rather than copying the app
   value.
-- **`walk_ins_app` is the average over all past nights, rounded, before the weather
-  adjustment**, so the adjustment follows the chef's weather edits; `walk_ins_chef`,
-  when set, replaces the adjusted number. It is null when no past night has a walk-in
-  figure yet; null is not 0.
+- **`walk_ins_app` is the average over all past nights with a walk-in figure, rounded,
+  before the weather adjustment**, so the adjustment follows the chef's weather edits;
+  `walk_ins_chef`, when set, replaces the adjusted number. It is null when no past night
+  has a walk-in figure yet; null is not 0.
 - **`service_forecast.covers` is the forecast as last saved**, rounded, so a past
   night's forecast doesn't change with the constants. It stays null until bookings and
   a walk-in number are set, which the `service_forecast_covers` check enforces.
@@ -81,8 +85,8 @@ Invariants the code relies on:
 - **The raw POS report is kept as `jsonb`**, and anything the forecast reads is a real
   column. (planned) The app does not edit the report.
 - **Walk-ins = `covers` − `reservations`** on `service_record`. `reservations` is null
-  until the chef enters it when the POS reports only total covers. (planned) Such a
-  night has no walk-in figure.
+  until the chef enters it when the POS reports only total covers. Such a night has no
+  walk-in figure.
 - **`dish_sale` is unique per night + POS name.** A null `dish_id` means the POS name
   matched no dish; `pos_name` keeps the line. A POS name is unique among a restaurant's
   active dishes, ignoring case, and checks reject one that is empty or has whitespace
@@ -95,16 +99,20 @@ Invariants the code relies on:
 - **A recipe or dish a night references can't be deleted**: those foreign keys have no
   ON DELETE action. (planned) Setup switches it off with `active` instead.
 
-## Forecast rules (planned)
+## Forecast rules
 
-- **Covers** = reservations × show rate + walk-ins, where walk-ins are the average over
-  all past nights, less a fixed amount in rain or storm, floored at 0. The show rate
-  and the rain/storm adjustment are named constants until there is enough history to
-  measure them; the show rate counts only nights with both bookings and reservations.
-- **Forecast recipes:** need = dishes forecast × servings per plate. With a minimum
-  before service, the target is the higher of need and minimum. Shortfall = target − on
-  hand.
-- **Par recipes** (condiments): below "prep when below", or with no minimum set, make
-  back up to par. Their use never reaches the POS, so dish sales don't drive them.
-- **Batches:** a shortfall of ½ batch or less rounds up to ½; anything more rounds up to
-  whole batches.
+- **Covers** = bookings (`booked`) × show rate + walk-ins, where walk-ins are the
+  average over all past nights with a walk-in figure, less a fixed amount in rain or
+  storm, floored at 0; the chef's walk-ins, when set, replace that number. Each line of
+  the forecast comes with a one-line reason. The show rate and the rain/storm adjustment
+  are the constants `SHOW_RATE` and `BAD_WEATHER_WALK_INS` in `lib/covers.ts` until
+  there is enough history to measure them. `showRate()` measures the show rate over
+  nights with both bookings and reservations; the forecast doesn't use it yet.
+- (planned) **Forecast recipes:** need = dishes forecast × servings per plate. With a
+  minimum before service, the target is the higher of need and minimum. Shortfall =
+  target − on hand.
+- (planned) **Par recipes** (condiments): below "prep when below", or with no minimum
+  set, make back up to par. Their use never reaches the POS, so dish sales don't drive
+  them.
+- (planned) **Batches:** a shortfall of ½ batch or less rounds up to ½; anything more
+  rounds up to whole batches.
