@@ -77,7 +77,7 @@ second caller needs it. Don't add a dependency for something a few lines would d
 ## Security
 
 - **Validate at every boundary.** Anything from a request, form, CSV upload or third-party
-  API is untrusted until parsed against a schema. Server Actions and route handlers
+  API is untrusted until parsed against a zod schema. Server Actions and route handlers
   check their input themselves; the UI's checks are a convenience, not a guard.
 - **Database access only through Drizzle**, which parameterises every query. No string-built
   SQL.
