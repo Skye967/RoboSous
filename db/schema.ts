@@ -93,8 +93,9 @@ export const dish = pgTable(
     posName: text("pos_name").notNull(),
     active: boolean().notNull().default(true),
     special: boolean().notNull().default(false),
-    // A special's nightly sales, which the forecast uses until it has sales
-    // history; kept on every dish so switching Special on keeps it.
+    // A special's nightly sales, which the forecast uses until the dish has
+    // sold any on a night with covers; kept on every dish so switching Special
+    // on keeps it.
     estimate: integer().notNull(),
     ...timestamps,
   },
