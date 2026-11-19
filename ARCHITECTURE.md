@@ -15,7 +15,8 @@ migrations from it into `drizzle/` (configured in `drizzle.config.ts`), and
 connect through `db/direct.ts`. All ten tables are in `db/schema.ts`, and their
 migrations in `drizzle/`; there is no app-side database client yet, and no screens.
 The covers forecast and the prep calculation are plain functions in `lib/covers.ts`
-and `lib/prep.ts`, each tested beside it.
+and `lib/prep.ts`, each tested beside it. `lib/weather.ts` fetches a night's weather
+from Open-Meteo, also tested beside it with the network stubbed.
 
 ## Shape of the app
 
@@ -121,3 +122,44 @@ Invariants the code relies on:
 - **Batches:** a shortfall of up to ½ batch rounds up to ½; anything more rounds up to
   whole batches, and no shortfall makes none. The chef's batches, when set, replace the
   app's. The dish, recipe and batch rules are in `lib/prep.ts`.
+
+## Weather
+
+`lib/weather.ts` calls Open-Meteo, which needs no key. The zip goes to Open-Meteo's
+geocoder, which gives the coordinates and time zone of the place the zip is in; then
+the coordinates go to the forecast API for tonight (`tonightsWeather`) or the archive
+for past nights (`actualWeather`), in °F and the zip's local time.
+
+- **A night's weather is its dinner hours, 5pm to 9pm local:** the worst condition in
+  those hours and their mean temperature, rounded to whole °F. WMO codes map to
+  clear, cloudy (including fog), rain (drizzle, rain and snow) and storm
+  (thunderstorms).
+- **A failed fetch gives no weather, never an error.** A timeout (for the whole
+  call: 5s for tonight, 15s for an import's past nights), an error response, an
+  unexpected body, or a zip the geocoder doesn't place is logged and returns null or
+  an empty map. The weather column then stays null and the chef enters it by hand.
+  Some real zips aren't in the geocoder, and a zip that isn't the plain 5-digit form
+  doesn't match.
+- **"Tonight" is today in the zip's time zone**, not the server's: in UTC the date
+  turns over at 4pm on the West Coast and during dinner on the East.
+  `tonightsWeather` returns the date it used with the weather. `actualWeather` fetches
+  only nights before that date, because the archive fills today's later hours with
+  forecast values and rejects future dates; it skips malformed dates too. The
+  archive's most recent days are model analysis that Open-Meteo may revise.
+- (planned) Setup saves the zip in plain 5-digit form and stores the geocoder's
+  coordinates and time zone on `restaurant`; the weather functions then take those
+  instead of the zip, and Today reads its time zone from there.
+- (planned) Today saves `tonightsWeather` as `temp_app` and `condition_app` only when
+  its date is the night being saved, and says so when the weather couldn't load
+  rather than leaving it blank. Under `cacheComponents` the fetch sits inside
+  `<Suspense>`, not `"use cache"`: it reads the clock, and a failure's null would be
+  cached.
+- (planned) The import fills `service_record.temp` and `condition` from
+  `actualWeather`, only where they are null, so a recent night keeps its first
+  values even if Open-Meteo later revises them. Nights left without weather, by an
+  outage or a timeout, are refilled from `actualWeather` on a later import. While
+  parsing, it rejects rows dated after today or implausibly old, so the chef sees
+  them: `actualWeather` fetches one range from the earliest night to the latest, so
+  one bad old date (before 1940, where the archive starts) fails the whole fetch.
+- **Open-Meteo's data is CC BY 4.0**: wherever the app shows weather, it shows
+  "Weather data by Open-Meteo.com" with a link. The free API is for non-commercial use.
