@@ -14,8 +14,8 @@ migrations from it into `drizzle/` (configured in `drizzle.config.ts`), and
 `db/migrate.ts` applies them; both it and `db/seed.ts`, which loads the demo bistro,
 connect through `db/direct.ts`. All ten tables are in `db/schema.ts`, and their
 migrations in `drizzle/`; there is no app-side database client yet, and no screens.
-The covers forecast is plain functions in `lib/covers.ts`, tested beside it in
-`lib/covers.test.ts`.
+The covers forecast and the prep calculation are plain functions in `lib/covers.ts`
+and `lib/prep.ts`, each tested beside it.
 
 ## Shape of the app
 
@@ -30,7 +30,7 @@ Chef     ┘     via Drizzle      └─ Prep / Print     (batches to make)
 ```
 
 - **Forecast logic is plain functions** with no I/O: plain data in, plain data out
-  (`lib/covers.ts`, tested beside it). (planned) Screens and Server Actions call them.
+  (`lib/covers.ts` and `lib/prep.ts`, tested beside them). (planned) Screens and Server Actions call them.
 - (planned) **Reads happen in Server Components; writes in Server Actions.** Each action
   validates its input before touching the database.
 - (planned) **The database is the only state.** There is no client-side store beyond
@@ -77,8 +77,7 @@ Invariants the code relies on:
   a composite foreign key would need `prep_type` copied onto `dish_component`, so
   writing a component and switching a recipe with components to `par` both have to
   check it.
-- **No `item_count` row means not counted.** (planned) The prep math treats it as 0 on
-  hand.
+- **No `item_count` row means not counted.** The prep math treats it as 0 on hand.
 - **`prep_item.forecast_amount` and `batches_app` are stored**, not recalculated on
   read. (planned) They are saved when the list is built, so the batches don't shift
   under the cooks during the day.
@@ -108,11 +107,17 @@ Invariants the code relies on:
   are the constants `SHOW_RATE` and `BAD_WEATHER_WALK_INS` in `lib/covers.ts` until
   there is enough history to measure them. `showRate()` measures the show rate over
   nights with both bookings and reservations; the forecast doesn't use it yet.
-- (planned) **Forecast recipes:** need = dishes forecast × servings per plate. With a
-  minimum before service, the target is the higher of need and minimum. Shortfall =
-  target − on hand.
-- (planned) **Par recipes** (condiments): below "prep when below", or with no minimum
-  set, make back up to par. Their use never reaches the POS, so dish sales don't drive
-  them.
-- (planned) **Batches:** a shortfall of ½ batch or less rounds up to ½; anything more
-  rounds up to whole batches.
+- **Dishes forecast** = tonight's covers × the dish's mix: its sales ÷ covers over every
+  night from its first sale on, leaving out nights with no covers and any sales on them,
+  so a dish added partway through isn't diluted by the nights before it. Nights it sold
+  none after that count. Until its first sale a special uses its `estimate`, a nightly
+  count not scaled by covers, and a regular dish forecasts 0. (planned) The prep list
+  passes the active dishes and every past night.
+- **Forecast recipes:** need = dishes forecast × servings per plate, and in containers
+  = servings ÷ servings per container. With a minimum before service, the target is the
+  higher of need and minimum. Shortfall = target − on hand.
+- **Par recipes** (condiments): below "prep when below", or with no minimum set, make
+  back up to par. Their use never reaches the POS, so dish sales don't drive them.
+- **Batches:** a shortfall of up to ½ batch rounds up to ½; anything more rounds up to
+  whole batches, and no shortfall makes none. The chef's batches, when set, replace the
+  app's. The dish, recipe and batch rules are in `lib/prep.ts`.
