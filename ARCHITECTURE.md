@@ -1,7 +1,8 @@
 # Architecture
 
 How RoboSous fits together. Sections marked **(planned)** describe structure that
-doesn't exist in the code yet; each is rewritten to match the code when it lands.
+doesn't exist in the code yet; each is rewritten to match the code when it lands. An
+inline (planned) marks the rest of its bullet.
 
 ## Today
 
@@ -10,8 +11,9 @@ A Next.js 16 App Router app: `app/layout.tsx` loads the fonts and a placeholder
 variables in `app/globals.css`. shadcn/ui components are in `components/ui`. Drizzle
 is set up for Neon Postgres: the schema is `db/schema.ts`, drizzle-kit generates
 migrations from it into `drizzle/` (configured in `drizzle.config.ts`), and
-`db/migrate.ts` applies them. The four setup tables exist; there is no app-side
-database client yet. No data, no screens yet.
+`db/migrate.ts` applies them. All ten tables are in `db/schema.ts`, and their
+migrations in `drizzle/`; there is no app-side database client yet. No data, no screens
+yet.
 
 ## Shape of the app (planned)
 
@@ -33,8 +35,8 @@ Chef     ┘     via Drizzle      └─ Prep / Print     (batches to make)
 ## Data
 
 Ten Postgres tables in three groups. The restaurant is the umbrella; only the four
-tables directly under it carry `restaurant_id`. The setup group is in `db/schema.ts`;
-the other two are **(planned)**.
+tables directly under it carry `restaurant_id`. A night's recipes and dishes belong to
+the night's restaurant; the database doesn't enforce it.
 
 | Group                     | Tables                                                     |
 | ------------------------- | ---------------------------------------------------------- |
@@ -44,11 +46,23 @@ the other two are **(planned)**.
 
 Invariants the code relies on:
 
-- **(planned) A forecast and a record for the same night match on restaurant + date +
-  service**, not a foreign key, because imported history has no forecast.
-- **(planned) App and chef values come in pairs on the forecast side** (`walk_ins_app` /
-  `walk_ins_chef`, `batches_app` / `batches_chef`, …). The chef column is null until
-  edited; "Reset to app" sets it back to null.
+- **A forecast and a record for the same night match on restaurant + date + service**,
+  each unique per table, not a foreign key, because imported history has no forecast.
+- **App and chef values come in pairs on the forecast side** (`walk_ins_app` /
+  `walk_ins_chef`, `batches_app` / `batches_chef`, …). A null chef column means not
+  overridden. (planned) "Reset to app" sets it back to null rather than copying the app
+  value.
+- **`walk_ins_app` is the average over all past nights, rounded, before the weather
+  adjustment**, so the adjustment follows the chef's weather edits; `walk_ins_chef`,
+  when set, replaces the adjusted number. It is null when no past night has a walk-in
+  figure yet; null is not 0.
+- **`service_forecast.covers` is the forecast as last saved**, rounded, so a past
+  night's forecast doesn't change with the constants. It stays null until bookings and
+  a walk-in number are set, which the `service_forecast_covers` check enforces.
+  (planned) While the night is today or ahead, it and `walk_ins_app` are recalculated
+  and saved whenever a value they are calculated from changes; once the night has
+  passed, neither changes.
+- **`booked` is null until the chef enters the night's bookings**; null is not 0.
 - **Counts, pars and prep amounts are in the recipe's container** (e.g. ⅓ pan 6", qt
   deli). Servings per container = `servings_per_batch` ÷ `containers_per_batch`.
 - **A recipe's `prep_type` decides which amounts it has**, enforced by the
@@ -59,16 +73,34 @@ Invariants the code relies on:
   a composite foreign key would need `prep_type` copied onto `dish_component`, so
   writing a component and switching a recipe with components to `par` both have to
   check it.
-- **(planned) No `item_count` row means not counted**, which the prep math treats as 0 on hand.
-- **(planned) The raw POS report is kept as `jsonb` and never edited**; anything the forecast
-  reads is a real column.
+- **No `item_count` row means not counted.** (planned) The prep math treats it as 0 on
+  hand.
+- **`prep_item.forecast_amount` and `batches_app` are stored**, not recalculated on
+  read. (planned) They are saved when the list is built, so the batches don't shift
+  under the cooks during the day.
+- **The raw POS report is kept as `jsonb`**, and anything the forecast reads is a real
+  column. (planned) The app does not edit the report.
+- **Walk-ins = `covers` − `reservations`** on `service_record`. `reservations` is null
+  until the chef enters it when the POS reports only total covers. (planned) Such a
+  night has no walk-in figure.
+- **`dish_sale` is unique per night + POS name.** A null `dish_id` means the POS name
+  matched no dish; `pos_name` keeps the line. A POS name is unique among a restaurant's
+  active dishes, ignoring case, and checks reject one that is empty or has whitespace
+  at either end. (planned) The import trims POS names and matches them to active dishes
+  ignoring case, and a re-import keeps the `dish_id` of a POS name already on that
+  night.
+- **(planned) A re-import replaces only what the POS provides**: the raw report,
+  `covers`, the night's `dish_sale` lines, and `reservations` only when the export has
+  them. It fills `temp` and `condition` only where they are null.
+- **A recipe or dish a night references can't be deleted**: those foreign keys have no
+  ON DELETE action. (planned) Setup switches it off with `active` instead.
 
 ## Forecast rules (planned)
 
-- **Covers** = reservations × show rate + walk-ins, where walk-ins are that weekday's
-  average, less a fixed amount when the patio is closed and another in rain or storm.
-  The show rate and both adjustments are named constants until there is enough history
-  to measure them.
+- **Covers** = reservations × show rate + walk-ins, where walk-ins are the average over
+  all past nights, less a fixed amount in rain or storm, floored at 0. The show rate
+  and the rain/storm adjustment are named constants until there is enough history to
+  measure them; the show rate counts only nights with both bookings and reservations.
 - **Forecast recipes:** need = dishes forecast × servings per plate. With a minimum
   before service, the target is the higher of need and minimum. Shortfall = target − on
   hand.

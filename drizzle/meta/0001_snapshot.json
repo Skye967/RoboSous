@@ -1,0 +1,1140 @@
+{
+  "id": "d148506b-1f22-43b4-8a84-85db1ec7dc03",
+  "prevId": "1fad85c2-4294-4bed-8952-e9931772cb58",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.dish": {
+      "name": "dish",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "dish_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "restaurant_id": {
+          "name": "restaurant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pos_name": {
+          "name": "pos_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "special": {
+          "name": "special",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "estimate": {
+          "name": "estimate",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "dish_pos_name": {
+          "name": "dish_pos_name",
+          "columns": [
+            {
+              "expression": "restaurant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"pos_name\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"dish\".\"active\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "dish_restaurant_id_restaurant_id_fk": {
+          "name": "dish_restaurant_id_restaurant_id_fk",
+          "tableFrom": "dish",
+          "tableTo": "restaurant",
+          "columnsFrom": [
+            "restaurant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "dish_pos_name_trimmed": {
+          "name": "dish_pos_name_trimmed",
+          "value": "\"dish\".\"pos_name\" ~ '^\\S(.*\\S)?$'"
+        },
+        "dish_estimate": {
+          "name": "dish_estimate",
+          "value": "\"dish\".\"estimate\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.dish_component": {
+      "name": "dish_component",
+      "schema": "",
+      "columns": {
+        "dish_id": {
+          "name": "dish_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipe_id": {
+          "name": "recipe_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "servings": {
+          "name": "servings",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "dish_component_dish_id_dish_id_fk": {
+          "name": "dish_component_dish_id_dish_id_fk",
+          "tableFrom": "dish_component",
+          "tableTo": "dish",
+          "columnsFrom": [
+            "dish_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "dish_component_recipe_id_recipe_id_fk": {
+          "name": "dish_component_recipe_id_recipe_id_fk",
+          "tableFrom": "dish_component",
+          "tableTo": "recipe",
+          "columnsFrom": [
+            "recipe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "dish_component_dish_id_recipe_id_pk": {
+          "name": "dish_component_dish_id_recipe_id_pk",
+          "columns": [
+            "dish_id",
+            "recipe_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "dish_component_servings": {
+          "name": "dish_component_servings",
+          "value": "\"dish_component\".\"servings\" > 0 and \"dish_component\".\"servings\" < 'Infinity'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.dish_sale": {
+      "name": "dish_sale",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "dish_sale_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "service_record_id": {
+          "name": "service_record_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dish_id": {
+          "name": "dish_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pos_name": {
+          "name": "pos_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "qty": {
+          "name": "qty",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "dish_sale_service_record_id_service_record_id_fk": {
+          "name": "dish_sale_service_record_id_service_record_id_fk",
+          "tableFrom": "dish_sale",
+          "tableTo": "service_record",
+          "columnsFrom": [
+            "service_record_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "dish_sale_dish_id_dish_id_fk": {
+          "name": "dish_sale_dish_id_dish_id_fk",
+          "tableFrom": "dish_sale",
+          "tableTo": "dish",
+          "columnsFrom": [
+            "dish_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "dish_sale_service_record_id_pos_name_unique": {
+          "name": "dish_sale_service_record_id_pos_name_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "service_record_id",
+            "pos_name"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "dish_sale_pos_name_trimmed": {
+          "name": "dish_sale_pos_name_trimmed",
+          "value": "\"dish_sale\".\"pos_name\" ~ '^\\S(.*\\S)?$'"
+        },
+        "dish_sale_qty": {
+          "name": "dish_sale_qty",
+          "value": "\"dish_sale\".\"qty\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.item_count": {
+      "name": "item_count",
+      "schema": "",
+      "columns": {
+        "service_forecast_id": {
+          "name": "service_forecast_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipe_id": {
+          "name": "recipe_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "item_count_service_forecast_id_service_forecast_id_fk": {
+          "name": "item_count_service_forecast_id_service_forecast_id_fk",
+          "tableFrom": "item_count",
+          "tableTo": "service_forecast",
+          "columnsFrom": [
+            "service_forecast_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "item_count_recipe_id_recipe_id_fk": {
+          "name": "item_count_recipe_id_recipe_id_fk",
+          "tableFrom": "item_count",
+          "tableTo": "recipe",
+          "columnsFrom": [
+            "recipe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "item_count_service_forecast_id_recipe_id_pk": {
+          "name": "item_count_service_forecast_id_recipe_id_pk",
+          "columns": [
+            "service_forecast_id",
+            "recipe_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "item_count_amount": {
+          "name": "item_count_amount",
+          "value": "\"item_count\".\"amount\" >= 0 and \"item_count\".\"amount\" < 'Infinity'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.prep_item": {
+      "name": "prep_item",
+      "schema": "",
+      "columns": {
+        "prep_list_id": {
+          "name": "prep_list_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipe_id": {
+          "name": "recipe_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "forecast_amount": {
+          "name": "forecast_amount",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "batches_app": {
+          "name": "batches_app",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "batches_chef": {
+          "name": "batches_chef",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "done": {
+          "name": "done",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "prep_item_prep_list_id_prep_list_id_fk": {
+          "name": "prep_item_prep_list_id_prep_list_id_fk",
+          "tableFrom": "prep_item",
+          "tableTo": "prep_list",
+          "columnsFrom": [
+            "prep_list_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "prep_item_recipe_id_recipe_id_fk": {
+          "name": "prep_item_recipe_id_recipe_id_fk",
+          "tableFrom": "prep_item",
+          "tableTo": "recipe",
+          "columnsFrom": [
+            "recipe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "prep_item_prep_list_id_recipe_id_pk": {
+          "name": "prep_item_prep_list_id_recipe_id_pk",
+          "columns": [
+            "prep_list_id",
+            "recipe_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "prep_item_amounts": {
+          "name": "prep_item_amounts",
+          "value": "\"prep_item\".\"forecast_amount\" >= 0 and \"prep_item\".\"forecast_amount\" < 'Infinity'\n        and \"prep_item\".\"batches_app\" >= 0 and \"prep_item\".\"batches_app\" < 'Infinity'\n        and \"prep_item\".\"batches_chef\" >= 0 and \"prep_item\".\"batches_chef\" < 'Infinity'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.prep_list": {
+      "name": "prep_list",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "prep_list_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "service_forecast_id": {
+          "name": "service_forecast_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "printed_at": {
+          "name": "printed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "prep_list_service_forecast_id_service_forecast_id_fk": {
+          "name": "prep_list_service_forecast_id_service_forecast_id_fk",
+          "tableFrom": "prep_list",
+          "tableTo": "service_forecast",
+          "columnsFrom": [
+            "service_forecast_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "prep_list_service_forecast_id_unique": {
+          "name": "prep_list_service_forecast_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "service_forecast_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.recipe": {
+      "name": "recipe",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "recipe_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "restaurant_id": {
+          "name": "restaurant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prep_type": {
+          "name": "prep_type",
+          "type": "prep_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "container": {
+          "name": "container",
+          "type": "container",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "containers_per_batch": {
+          "name": "containers_per_batch",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "servings_per_batch": {
+          "name": "servings_per_batch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "par": {
+          "name": "par",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "min_level": {
+          "name": "min_level",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prep_minutes": {
+          "name": "prep_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "recipe_restaurant_id_restaurant_id_fk": {
+          "name": "recipe_restaurant_id_restaurant_id_fk",
+          "tableFrom": "recipe",
+          "tableTo": "restaurant",
+          "columnsFrom": [
+            "restaurant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "recipe_kind": {
+          "name": "recipe_kind",
+          "value": "(\"recipe\".\"prep_type\" = 'forecast' and \"recipe\".\"servings_per_batch\" is not null and \"recipe\".\"min_level\" is null)\n        or (\"recipe\".\"prep_type\" = 'par' and \"recipe\".\"par\" is not null and \"recipe\".\"servings_per_batch\" is null)"
+        },
+        "recipe_amounts": {
+          "name": "recipe_amounts",
+          "value": "\"recipe\".\"containers_per_batch\" > 0 and \"recipe\".\"containers_per_batch\" < 'Infinity'\n        and \"recipe\".\"servings_per_batch\" > 0\n        and \"recipe\".\"par\" > 0 and \"recipe\".\"par\" < 'Infinity'\n        and \"recipe\".\"min_level\" > 0 and \"recipe\".\"min_level\" <= \"recipe\".\"par\"\n        and \"recipe\".\"prep_minutes\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.restaurant": {
+      "name": "restaurant",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "restaurant_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "zip": {
+          "name": "zip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seats": {
+          "name": "seats",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "restaurant_seats": {
+          "name": "restaurant_seats",
+          "value": "\"restaurant\".\"seats\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.service_forecast": {
+      "name": "service_forecast",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "service_forecast_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "restaurant_id": {
+          "name": "restaurant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "service": {
+          "name": "service",
+          "type": "service",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'dinner'"
+        },
+        "booked": {
+          "name": "booked",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "covers": {
+          "name": "covers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "walk_ins_app": {
+          "name": "walk_ins_app",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "walk_ins_chef": {
+          "name": "walk_ins_chef",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "temp_app": {
+          "name": "temp_app",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "temp_chef": {
+          "name": "temp_chef",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "condition_app": {
+          "name": "condition_app",
+          "type": "weather_condition",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "condition_chef": {
+          "name": "condition_chef",
+          "type": "weather_condition",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "service_forecast_restaurant_id_restaurant_id_fk": {
+          "name": "service_forecast_restaurant_id_restaurant_id_fk",
+          "tableFrom": "service_forecast",
+          "tableTo": "restaurant",
+          "columnsFrom": [
+            "restaurant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "service_forecast_restaurant_id_date_service_unique": {
+          "name": "service_forecast_restaurant_id_date_service_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "restaurant_id",
+            "date",
+            "service"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "service_forecast_counts": {
+          "name": "service_forecast_counts",
+          "value": "\"service_forecast\".\"booked\" >= 0 and \"service_forecast\".\"covers\" >= 0 and \"service_forecast\".\"walk_ins_app\" >= 0\n        and \"service_forecast\".\"walk_ins_chef\" >= 0"
+        },
+        "service_forecast_covers": {
+          "name": "service_forecast_covers",
+          "value": "\"service_forecast\".\"covers\" is null or (\"service_forecast\".\"booked\" is not null\n        and coalesce(\"service_forecast\".\"walk_ins_chef\", \"service_forecast\".\"walk_ins_app\") is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.service_record": {
+      "name": "service_record",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "service_record_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "restaurant_id": {
+          "name": "restaurant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "service": {
+          "name": "service",
+          "type": "service",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'dinner'"
+        },
+        "service_report": {
+          "name": "service_report",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "covers": {
+          "name": "covers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reservations": {
+          "name": "reservations",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "temp": {
+          "name": "temp",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "condition": {
+          "name": "condition",
+          "type": "weather_condition",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "service_record_restaurant_id_restaurant_id_fk": {
+          "name": "service_record_restaurant_id_restaurant_id_fk",
+          "tableFrom": "service_record",
+          "tableTo": "restaurant",
+          "columnsFrom": [
+            "restaurant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "service_record_restaurant_id_date_service_unique": {
+          "name": "service_record_restaurant_id_date_service_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "restaurant_id",
+            "date",
+            "service"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "service_record_counts": {
+          "name": "service_record_counts",
+          "value": "\"service_record\".\"covers\" >= 0 and \"service_record\".\"reservations\" >= 0\n        and \"service_record\".\"reservations\" <= \"service_record\".\"covers\""
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.container": {
+      "name": "container",
+      "schema": "public",
+      "values": [
+        "sixth_pan_2_5in",
+        "sixth_pan_4in",
+        "sixth_pan_6in",
+        "third_pan_2_5in",
+        "third_pan_4in",
+        "third_pan_6in",
+        "half_pan_2_5in",
+        "half_pan_4in",
+        "half_pan_6in",
+        "full_pan_2_5in",
+        "full_pan_4in",
+        "full_pan_6in",
+        "pint_deli",
+        "quart_deli",
+        "cambro_2qt",
+        "cambro_4qt",
+        "cambro_6qt",
+        "cambro_8qt",
+        "cambro_12qt",
+        "cambro_22qt",
+        "squeeze_bottle",
+        "each"
+      ]
+    },
+    "public.prep_type": {
+      "name": "prep_type",
+      "schema": "public",
+      "values": [
+        "forecast",
+        "par"
+      ]
+    },
+    "public.service": {
+      "name": "service",
+      "schema": "public",
+      "values": [
+        "dinner"
+      ]
+    },
+    "public.weather_condition": {
+      "name": "weather_condition",
+      "schema": "public",
+      "values": [
+        "clear",
+        "cloudy",
+        "rain",
+        "storm"
+      ]
+    }
+  },
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
