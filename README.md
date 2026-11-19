@@ -13,6 +13,7 @@ bun run build
 bun run lint
 bun run format
 bun run format:check
+bun run test                # Vitest; `bun test` is Bun's own runner, not this
 bun run db:generate         # after changing db/schema.ts
 bun run db:migrate          # changes the database Preview and Production also use
 bun run db:seed             # loads the demo bistro there too, unless a restaurant exists
