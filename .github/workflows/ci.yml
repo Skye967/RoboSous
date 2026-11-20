@@ -26,3 +26,6 @@ jobs:
         # no SQL.
         run: bun run db:generate | tee /dev/stderr | grep "No schema changes"
       - run: bun run build
+        env:
+          # db/index.ts requires it at import; the build never connects.
+          DATABASE_URL: postgresql://ci@localhost/ci

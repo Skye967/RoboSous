@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { weatherConditionEnum } from "@/db/schema";
+import { today } from "@/lib/time-zone";
 
 type WeatherCondition = (typeof weatherConditionEnum.enumValues)[number];
 
@@ -108,15 +109,15 @@ async function getJson(
   return response.json();
 }
 
-// Locates the zip, works out today's date in its time zone, and fetches the
-// nights `pick` chooses from that date, in one request from the earliest to
-// the latest, with hours in the same zone. Any failure, a zip the geocoder
-// doesn't place included, is logged and gives an empty map, so the caller
-// leaves the weather null for the chef to enter.
+// Locates the zip and fetches the nights `pick` chooses given the zip's time
+// zone, in one request from the earliest to the latest, with hours in that
+// zone. Any failure, a zip the geocoder doesn't place included, is logged and
+// gives an empty map, so the caller leaves the weather null for the chef to
+// enter.
 async function nightsWeather(
   url: string,
   zip: string,
-  pick: (today: string) => string[],
+  pick: (timeZone: string) => string[],
   timeoutMs: number,
 ): Promise<Map<string, Weather>> {
   try {
@@ -136,11 +137,8 @@ async function nightsWeather(
       return new Map();
     }
 
-    // en-CA formats as yyyy-mm-dd. An unknown zone throws, and lands below.
-    const today = new Date().toLocaleDateString("en-CA", {
-      timeZone: place.timezone,
-    });
-    const dates = pick(today).toSorted();
+    // A throw from pick, such as today()'s on an unknown zone, lands below.
+    const dates = pick(place.timezone).toSorted();
     if (dates.length === 0) return new Map();
 
     const { hourly } = hourlySchema.parse(
@@ -174,22 +172,19 @@ async function nightsWeather(
   }
 }
 
-// Tonight's forecast, for today's date in the zip's own time zone, which the
-// server's clock can't give: in UTC the date turns over at 4pm on the West
-// Coast and during dinner on the East. The date comes back with the weather so
-// the caller can check it is the night it is saving. Null when it can't be
-// fetched.
+// The forecast for dinner on `date` (yyyy-mm-dd), in the zip's own hours.
+// Null when it can't be fetched.
 export async function tonightsWeather(
   zip: string,
-): Promise<({ date: string } & Weather) | null> {
+  date: string,
+): Promise<Weather | null> {
   const weather = await nightsWeather(
     "https://api.open-meteo.com/v1/forecast",
     zip,
-    (today) => [today],
+    () => [date],
     TONIGHT_TIMEOUT_MS,
   );
-  const [night] = weather;
-  return night ? { date: night[0], ...night[1] } : null;
+  return weather.get(date) ?? null;
 }
 
 // The actual weather on past nights (yyyy-mm-dd), from Open-Meteo's archive.
@@ -208,7 +203,10 @@ export async function actualWeather(
   return nightsWeather(
     "https://archive-api.open-meteo.com/v1/archive",
     zip,
-    (today) => valid.filter((date) => date < today),
+    (timeZone) => {
+      const localToday = today(timeZone);
+      return valid.filter((date) => date < localToday);
+    },
     IMPORT_TIMEOUT_MS,
   );
 }

@@ -62,6 +62,7 @@ describe("forecastCovers", () => {
     walkInsChef: null,
     conditionApp: "clear",
     conditionChef: null,
+    covers: null,
   } as const;
   const reserved = { value: 136, reason: "148 booked · 12 no-shows" };
   const average = { value: 76, reason: "All-nights avg 76" };
@@ -123,6 +124,22 @@ describe("forecastCovers", () => {
       appWalkIns: average,
       walkIns: average,
       covers: { value: 212, reason: "136 + 76" },
+    });
+  });
+
+  it("shows saved covers over the worked-out total", () => {
+    expect(forecastCovers({ ...night, covers: 190 })).toEqual({
+      reserved,
+      appWalkIns: average,
+      walkIns: average,
+      covers: { value: 190, reason: "136 + 76" },
+    });
+  });
+
+  it("keeps saved covers of 0", () => {
+    expect(forecastCovers({ ...night, covers: 0 }).covers).toEqual({
+      value: 0,
+      reason: "136 + 76",
     });
   });
 

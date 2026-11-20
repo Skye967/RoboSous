@@ -8,20 +8,24 @@ inline (planned) marks the rest of its bullet or paragraph.
 
 A Next.js 16 App Router app: `app/layout.tsx` loads the fonts and sets the viewport. The
 phone screens Today (`/`), Prep, Count and Sales sit in the `app/(tabs)` route group,
-whose layout adds the bottom tab bar (`components/tab-bar.tsx`); each is a placeholder
-title so far. The app installs to a phone home screen from `app/manifest.ts`, with no
-service worker. `app/icon.svg` is the browser icon; `scripts/icons.ts` renders it to the
-two PNGs in `public/` that the manifest lists, and to `app/apple-icon.png`, the iOS
-home-screen icon. The design tokens (colors, radius, fonts) are CSS
-variables in `app/globals.css`. shadcn/ui components are in `components/ui`. Drizzle
-is set up for Neon Postgres: the schema is `db/schema.ts`, drizzle-kit generates
-migrations from it into `drizzle/` (configured in `drizzle.config.ts`), and
-`db/migrate.ts` applies them; both it and `db/seed.ts`, which loads the demo bistro,
-connect through `db/direct.ts`. All ten tables are in `db/schema.ts`, and their
-migrations in `drizzle/`; there is no app-side database client yet.
-The covers forecast and the prep calculation are plain functions in `lib/covers.ts`
-and `lib/prep.ts`, each tested beside it. `lib/weather.ts` fetches a night's weather
-from Open-Meteo, also tested beside it with the network stubbed.
+whose layout adds the bottom tab bar (`components/tab-bar.tsx`). Today shows tonight's
+covers, weather and morning checklist; the other three are placeholder titles so far.
+The app installs to a phone home screen from `app/manifest.ts`, with no service worker.
+`app/icon.svg` is the browser icon; `scripts/icons.ts` renders it to the two PNGs in
+`public/` that the manifest lists, and to `app/apple-icon.png`, the iOS home-screen
+icon. The design tokens (colors, radius, fonts) are CSS variables in `app/globals.css`.
+shadcn/ui components are in `components/ui`. Drizzle is set up for Neon Postgres: the
+schema is `db/schema.ts`, drizzle-kit generates migrations from it into `drizzle/`
+(configured in `drizzle.config.ts`), and `db/migrate.ts` applies them; both it and
+`db/seed.ts`, which loads the demo bistro, connect through `db/direct.ts`, on the
+unpooled URL. All ten tables are in `db/schema.ts`, and their migrations in `drizzle/`.
+The app connects through `db/index.ts`, on Neon's pooled `DATABASE_URL`, and imports
+`server-only`. `lib/tonight.ts` reads what Today shows; `app/(tabs)/error.tsx` stands in
+for a tab's screen that fails to load. The restaurant's time zone is `TIME_ZONE` in
+`lib/time-zone.ts`, shared by Today and the seed. The covers forecast and the prep
+calculation are plain functions in `lib/covers.ts` and `lib/prep.ts`, each tested beside
+it. `lib/weather.ts` fetches a night's weather from Open-Meteo, also tested beside it
+with the network stubbed.
 
 ## Shape of the app
 
@@ -36,9 +40,14 @@ Chef     ┘     via Drizzle      └─ Prep / Print     (batches to make)
 ```
 
 - **Forecast logic is plain functions** with no I/O: plain data in, plain data out
-  (`lib/covers.ts` and `lib/prep.ts`, tested beside them). (planned) Screens and Server Actions call them.
-- (planned) **Reads happen in Server Components; writes in Server Actions.** Each action
-  validates its input before touching the database.
+  (`lib/covers.ts` and `lib/prep.ts`, tested beside them). Today calls
+  `lib/covers.ts`; (planned) the prep list and the Server Actions call the rest.
+- **Reads happen in Server Components and never write.** A read that needs the clock
+  or the database calls `io()` first and sits inside `<Suspense>`, so the build
+  prerenders only the shell around it. A `"use cache"` function is the exception: it
+  keeps what it reads with its result, and is called only after a read that awaited
+  `io()`. (planned) Writes happen in Server Actions, and
+  each validates its input before touching the database.
 - (planned) **The database is the only state.** There is no client-side store beyond
   form state.
 
@@ -145,20 +154,37 @@ for past nights (`actualWeather`), in °F and the zip's local time.
   an empty map. The weather column then stays null and the chef enters it by hand.
   Some real zips aren't in the geocoder, and a zip that isn't the plain 5-digit form
   doesn't match.
-- **"Tonight" is today in the zip's time zone**, not the server's: in UTC the date
-  turns over at 4pm on the West Coast and during dinner on the East.
-  `tonightsWeather` returns the date it used with the weather. `actualWeather` fetches
-  only nights before that date, because the archive fills today's later hours with
-  forecast values and rejects future dates; it skips malformed dates too. The
+- **Dates are local, not the server's:** in UTC the date turns over at 4pm on the
+  West Coast and during dinner on the East. `tonightsWeather` fetches the night it is
+  given, in the zip's own hours. `actualWeather` fetches only nights before today in
+  the zip's time zone, because the archive fills today's later hours with forecast
+  values and rejects future dates; it skips malformed dates too. The
   archive's most recent days are model analysis that Open-Meteo may revise.
 - (planned) Setup saves the zip in plain 5-digit form and stores the geocoder's
   coordinates and time zone on `restaurant`; the weather functions then take those
-  instead of the zip, and Today reads its time zone from there.
-- (planned) Today saves `tonightsWeather` as `temp_app` and `condition_app` only when
-  its date is the night being saved, and says so when the weather couldn't load
-  rather than leaving it blank. Under `cacheComponents` the fetch sits inside
-  `<Suspense>`, not `"use cache"`: it reads the clock, and a failure's null would be
-  cached.
+  instead of the zip, and Today reads its time zone from there rather than
+  `TIME_ZONE`.
+- **Today saves nothing, and tonight's saved `service_forecast` wins.** Each value Today
+  shows is the chef's when set, then the saved app value, and saved `covers` are shown
+  as saved; the app's live numbers fill only what isn't saved yet: `walkInAverage` over
+  the nights before tonight, and `tonightsWeather` for tonight. A fetched condition is
+  used only while `covers` is unsaved, because it changes the walk-ins, so saved covers
+  keep the condition they were worked out with even if the forecast has since changed. A
+  missing temperature is always fetched, since it doesn't affect covers. The card shows
+  whatever part it has, and says the weather couldn't load only when it has neither. The
+  fetched weather is kept per zip and night in the shared remote cache
+  (`"use cache: remote"`, since on Vercel each request may land on a fresh instance)
+  for an hour. A lookup that finds nothing throws rather than returning null, so the
+  miss isn't kept for the hour like a result. The fetch sits inside its own
+  `<Suspense>`, so only the forecast cards wait on it. The morning checklist reads only
+  what is saved.
+- (planned) Any action that first writes tonight's `service_forecast` (Adjust, or
+  Count through `item_count`) saves `walk_ins_app` from `walkInAverage`, `temp_app`
+  and `condition_app` from the weather Today shows (`cachedWeather` in
+  `lib/tonight.ts`, saving both as null when it throws), and `covers` from
+  `forecastCovers` with `covers` passed as null;
+  `walkInAverage` and `forecastCovers` are in `lib/covers.ts`. Today's "saved wins"
+  rule depends on it.
 - (planned) The import fills `service_record.temp` and `condition` from
   `actualWeather`, only where they are null, so a recent night keeps its first
   values even if Open-Meteo later revises them. Nights left without weather, by an
