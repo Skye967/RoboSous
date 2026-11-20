@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Fill mirrors the `primary` token and stroke `primary-foreground`, in
+       app/globals.css (an XML comment can't hold a double hyphen). Re-render the
+       PNGs with `bun run icons` after changing it. Full-bleed and opaque, with the
+       glyph inside the maskable safe zone, a centred circle 80% of the width, so a
+       platform's own mask can crop it. -->
+  <rect width="512" height="512" fill="#c2562e"/>
+  <g transform="translate(112 112) scale(12)" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/>
+  </g>
+</svg>

@@ -6,14 +6,19 @@ inline (planned) marks the rest of its bullet or paragraph.
 
 ## Today
 
-A Next.js 16 App Router app: `app/layout.tsx` loads the fonts and a placeholder
-`app/page.tsx` shows a button. The design tokens (colors, radius, fonts) are CSS
+A Next.js 16 App Router app: `app/layout.tsx` loads the fonts and sets the viewport. The
+phone screens Today (`/`), Prep, Count and Sales sit in the `app/(tabs)` route group,
+whose layout adds the bottom tab bar (`components/tab-bar.tsx`); each is a placeholder
+title so far. The app installs to a phone home screen from `app/manifest.ts`, with no
+service worker. `app/icon.svg` is the browser icon; `scripts/icons.ts` renders it to the
+two PNGs in `public/` that the manifest lists, and to `app/apple-icon.png`, the iOS
+home-screen icon. The design tokens (colors, radius, fonts) are CSS
 variables in `app/globals.css`. shadcn/ui components are in `components/ui`. Drizzle
 is set up for Neon Postgres: the schema is `db/schema.ts`, drizzle-kit generates
 migrations from it into `drizzle/` (configured in `drizzle.config.ts`), and
 `db/migrate.ts` applies them; both it and `db/seed.ts`, which loads the demo bistro,
 connect through `db/direct.ts`. All ten tables are in `db/schema.ts`, and their
-migrations in `drizzle/`; there is no app-side database client yet, and no screens.
+migrations in `drizzle/`; there is no app-side database client yet.
 The covers forecast and the prep calculation are plain functions in `lib/covers.ts`
 and `lib/prep.ts`, each tested beside it. `lib/weather.ts` fetches a night's weather
 from Open-Meteo, also tested beside it with the network stubbed.

@@ -42,6 +42,11 @@ fill is 4.5:1, AA with nothing to spare, so never lighten it with opacity
 `tabular-nums`. Titles and dates use `font-heading` (Fraunces); everything else is DM
 Sans by default.
 
+Hex is unavoidable where CSS doesn't reach: `app/manifest.ts`, the `viewport` theme
+color in `app/layout.tsx`, and `app/icon.svg`. Each names the token it mirrors; change
+them with it, and re-render the icon PNGs (`public/icon-*.png`, `app/apple-icon.png`)
+with `bun run icons` when `app/icon.svg` changes.
+
 The database is Neon Postgres through Drizzle. Change the schema in `db/schema.ts`, run
 `bun run db:generate`, and commit everything it writes to `drizzle/`, `meta/` included.
 `bun run db:generate --custom` writes an empty migration for SQL Drizzle can't express.
