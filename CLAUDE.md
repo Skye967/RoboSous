@@ -61,6 +61,9 @@ one the database recorded, without comparing contents: an applied migration is f
 so change it with a new one. Keep unmerged migrations to one branch at a time, since an
 older one is skipped without an error.
 
+The app connects through `db/index.ts` on Neon's pooled `DATABASE_URL`; the scripts
+in `db/` connect through `db/direct.ts` on the unpooled `DATABASE_URL_UNPOOLED`.
+
 `bun run db:seed` runs `db/seed.ts`, which loads the demo bistro: its recipes, dishes
 and components, and the `NIGHTS` nights (in `db/seed.ts`) before the day it runs, with
 their sales. Like `db:migrate` it reads `.env.local`, so by default it writes to the
@@ -87,7 +90,10 @@ second caller needs it. Don't add a dependency for something a few lines would d
 - **Database access only through Drizzle**, which parameterises every query. No string-built
   SQL.
 - **Server-only code stays on the server.** Modules that touch the database or secrets
-  import `server-only`, so a client import fails the build.
+  import `server-only`, so a client import fails the build. `db/connect.ts` and
+  `db/direct.ts` can't, because the Bun scripts in `db/` load them. The app reaches
+  `db/connect.ts` only through `db/index.ts`, which does, and never imports
+  `db/direct.ts`.
 - **Errors shown to users carry no internals** — no stack traces, SQL or env values.
 
 ## Secrets
@@ -112,7 +118,9 @@ runner, a different tool.
 
 CI (`.github/workflows/ci.yml`) runs `bun run lint`, `bun run format:check` and
 `bun run test`, checks that `bun run db:generate` has nothing to write, and runs
-`bun run build` on every PR; run them before pushing.
+`bun run build` on every PR; run them before pushing. The build gets a placeholder
+`DATABASE_URL`, which `db/index.ts` requires at import; nothing connects to it, because
+database reads wait for a request.
 
 ## Docs in the repo
 

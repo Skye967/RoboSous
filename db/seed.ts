@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { TIME_ZONE, today } from "../lib/time-zone";
 import { db } from "./direct";
 import {
   dish,
@@ -170,18 +171,12 @@ function random() {
 }
 const between = (low: number, high: number) => low + random() * (high - low);
 
-// restaurant stores only a zip; 97214 is Portland, Oregon.
-const TIME_ZONE = "America/Los_Angeles";
-
 // The nights end yesterday in TIME_ZONE: tonight hasn't been served, so it has
 // no service_record yet. They are fixed when seeded, so they age from then.
-const [year, month, today] = new Date()
-  .toLocaleDateString("en-CA", { timeZone: TIME_ZONE })
-  .split("-")
-  .map(Number);
+const [year, month, day] = today(TIME_ZONE).split("-").map(Number);
 const nights = Array.from({ length: NIGHTS }, (_, i) => {
   // A UTC midnight, so toISOString() and getUTCDay() read the calendar date.
-  const day = new Date(Date.UTC(year, month - 1, today - NIGHTS + i));
+  const date = new Date(Date.UTC(year, month - 1, day - NIGHTS + i));
   const roll = random();
   const condition: (typeof weatherConditionEnum.enumValues)[number] =
     roll < 0.6
@@ -192,7 +187,7 @@ const nights = Array.from({ length: NIGHTS }, (_, i) => {
           ? "rain"
           : "storm";
   const usual = Math.round(
-    WEEKDAY_COVERS[day.getUTCDay()] * between(0.95, 1.05),
+    WEEKDAY_COVERS[date.getUTCDay()] * between(0.95, 1.05),
   );
   // Every night has reservations, so every night has a walk-in figure. Rain
   // and storm nights have 10 fewer walk-ins, so the history shows a weather
@@ -205,7 +200,7 @@ const nights = Array.from({ length: NIGHTS }, (_, i) => {
     qty: Math.round(((d.sold * covers) / FRIDAY_COVERS) * between(0.9, 1.1)),
   }));
   return {
-    date: day.toISOString().slice(0, 10),
+    date: date.toISOString().slice(0, 10),
     covers,
     reservations,
     temp: Math.round(between(50, 68)),

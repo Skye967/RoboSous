@@ -132,13 +132,12 @@ function requested(call: number): URL {
 }
 
 describe("tonightsWeather", () => {
-  it("fetches tonight in the zip's own time zone, in °F", async () => {
+  it("fetches the night asked for, in the zip's own hours, in °F", async () => {
     fetchMock
       .mockResolvedValueOnce(Response.json(portland))
       .mockResolvedValueOnce(body([["2026-11-19T19:00", 48.4, 61]]));
 
-    expect(await tonightsWeather("97214")).toEqual({
-      date: "2026-11-19",
+    expect(await tonightsWeather("97214", "2026-11-19")).toEqual({
       temp: 48,
       condition: "rain",
     });
@@ -164,23 +163,36 @@ describe("tonightsWeather", () => {
     expect(logged).not.toHaveBeenCalled();
   });
 
+  it("fetches the date it is given, not the zip's own today", async () => {
+    fetchMock
+      .mockResolvedValueOnce(Response.json(portland))
+      .mockResolvedValueOnce(body([["2026-11-20T19:00", 50.2, 3]]));
+
+    expect(await tonightsWeather("97214", "2026-11-20")).toEqual({
+      temp: 50,
+      condition: "cloudy",
+    });
+    expect(requested(1).searchParams.get("start_date")).toBe("2026-11-20");
+    expect(requested(1).searchParams.get("end_date")).toBe("2026-11-20");
+  });
+
   it("is null when the geocoder finds nothing for the zip", async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ generationtime_ms: 0.1 }));
-    expect(await tonightsWeather("97239")).toBeNull();
+    expect(await tonightsWeather("97239", "2026-11-19")).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(logged).toHaveBeenCalledTimes(1);
   });
 
   it("is null when the place found doesn't have the zip", async () => {
     fetchMock.mockResolvedValueOnce(Response.json(portland));
-    expect(await tonightsWeather("1234")).toBeNull();
+    expect(await tonightsWeather("1234", "2026-11-19")).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(logged).toHaveBeenCalledTimes(1);
   });
 
   it("is null when the geocoder fails", async () => {
     fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
-    expect(await tonightsWeather("97214")).toBeNull();
+    expect(await tonightsWeather("97214", "2026-11-19")).toBeNull();
     expect(logged).toHaveBeenCalledTimes(1);
   });
 
@@ -193,7 +205,7 @@ describe("tonightsWeather", () => {
           { status: 400 },
         ),
       );
-    expect(await tonightsWeather("97214")).toBeNull();
+    expect(await tonightsWeather("97214", "2026-11-19")).toBeNull();
     expect(logged).toHaveBeenCalledTimes(1);
     expect(String(logged.mock.calls[0][1])).toContain(
       "start_date out of range",
@@ -204,7 +216,7 @@ describe("tonightsWeather", () => {
     fetchMock
       .mockResolvedValueOnce(Response.json(portland))
       .mockResolvedValueOnce(new Response("Bad gateway", { status: 502 }));
-    expect(await tonightsWeather("97214")).toBeNull();
+    expect(await tonightsWeather("97214", "2026-11-19")).toBeNull();
     expect(logged).toHaveBeenCalledTimes(1);
   });
 
@@ -212,7 +224,7 @@ describe("tonightsWeather", () => {
     fetchMock
       .mockResolvedValueOnce(Response.json(portland))
       .mockRejectedValueOnce(new TypeError("fetch failed"));
-    expect(await tonightsWeather("97214")).toBeNull();
+    expect(await tonightsWeather("97214", "2026-11-19")).toBeNull();
     expect(logged).toHaveBeenCalledTimes(1);
   });
 
@@ -222,7 +234,7 @@ describe("tonightsWeather", () => {
       .mockResolvedValueOnce(
         Response.json({ hourly: { time: "2026-11-19T19:00" } }),
       );
-    expect(await tonightsWeather("97214")).toBeNull();
+    expect(await tonightsWeather("97214", "2026-11-19")).toBeNull();
     expect(logged).toHaveBeenCalledTimes(1);
   });
 
@@ -238,18 +250,7 @@ describe("tonightsWeather", () => {
           },
         }),
       );
-    expect(await tonightsWeather("97214")).toBeNull();
-    expect(logged).toHaveBeenCalledTimes(1);
-  });
-
-  it("is null when the geocoder's time zone is unknown", async () => {
-    fetchMock.mockResolvedValueOnce(
-      Response.json({
-        results: [{ ...portland.results[0], timezone: "Not/A_Zone" }],
-      }),
-    );
-    expect(await tonightsWeather("97214")).toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await tonightsWeather("97214", "2026-11-19")).toBeNull();
     expect(logged).toHaveBeenCalledTimes(1);
   });
 
@@ -262,7 +263,7 @@ describe("tonightsWeather", () => {
           ["2026-11-19T23:00", 44, 0],
         ]),
       );
-    expect(await tonightsWeather("97214")).toBeNull();
+    expect(await tonightsWeather("97214", "2026-11-19")).toBeNull();
     expect(logged).toHaveBeenCalledTimes(1);
   });
 });
@@ -329,6 +330,17 @@ describe("actualWeather", () => {
     expect(await actualWeather("97214", [])).toEqual(new Map());
     expect(await actualWeather("97214", ["yesterday"])).toEqual(new Map());
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("is empty when the geocoder's time zone is unknown", async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        results: [{ ...portland.results[0], timezone: "Not/A_Zone" }],
+      }),
+    );
+    expect(await actualWeather("97214", ["2026-11-10"])).toEqual(new Map());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(logged).toHaveBeenCalledTimes(1);
   });
 
   it("is empty when the archive rejects the request", async () => {

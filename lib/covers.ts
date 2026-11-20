@@ -49,13 +49,16 @@ export type CoversForecast = {
 };
 
 // Takes the service_forecast columns; the chef's walk-ins and condition, when
-// set, replace the app's. Each line is null while what it needs is missing.
+// set, replace the app's. Saved covers replace the worked-out total, so pass
+// covers as null to work it out. Each line is null while what it needs is
+// missing.
 export function forecastCovers(night: {
   booked: number | null;
   walkInsApp: number | null;
   walkInsChef: number | null;
   conditionApp: WeatherCondition | null;
   conditionChef: WeatherCondition | null;
+  covers: number | null;
 }): CoversForecast {
   let reserved: Line | null = null;
   if (night.booked !== null) {
@@ -86,10 +89,12 @@ export function forecastCovers(night: {
       ? { value: night.walkInsChef, reason: "Chef's number" }
       : appWalkIns;
 
+  // The reason is worked out from the saved inputs, so it sums to saved covers
+  // unless SHOW_RATE or BAD_WEATHER_WALK_INS changed since the save.
   const covers: Line | null =
     reserved && walkIns
       ? {
-          value: reserved.value + walkIns.value,
+          value: night.covers ?? reserved.value + walkIns.value,
           reason: `${reserved.value} + ${walkIns.value}`,
         }
       : null;
