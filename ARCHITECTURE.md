@@ -9,7 +9,10 @@ inline (planned) marks the rest of its bullet or paragraph.
 A Next.js 16 App Router app: `app/layout.tsx` loads the fonts and sets the viewport. The
 phone screens Today (`/`), Prep, Count and Sales sit in the `app/(tabs)` route group,
 whose layout adds the bottom tab bar (`components/tab-bar.tsx`). Today shows tonight's
-covers, weather and morning checklist; the other three are placeholder titles so far.
+covers, weather and morning checklist, and links to Adjust (`/adjust`, in the same
+group, with Today lit in the tab bar), where the chef edits tonight's bookings,
+walk-ins and weather and saves them with the `saveTonight` Server Action beside it.
+The other three tabs are placeholder titles so far.
 The app installs to a phone home screen from `app/manifest.ts`, with no service worker.
 `app/icon.svg` is the browser icon; `scripts/icons.ts` renders it to the two PNGs in
 `public/` that the manifest lists, and to `app/apple-icon.png`, the iOS home-screen
@@ -41,13 +44,14 @@ Chef     ┘     via Drizzle      └─ Prep / Print     (batches to make)
 
 - **Forecast logic is plain functions** with no I/O: plain data in, plain data out
   (`lib/covers.ts` and `lib/prep.ts`, tested beside them). Today calls
-  `lib/covers.ts`; (planned) the prep list and the Server Actions call the rest.
+  `lib/covers.ts`, and so do Adjust's form, for its live totals, and its Server
+  Action; (planned) the prep list calls the rest.
 - **Reads happen in Server Components and never write.** A read that needs the clock
   or the database calls `io()` first and sits inside `<Suspense>`, so the build
   prerenders only the shell around it. A `"use cache"` function is the exception: it
   keeps what it reads with its result, and is called only after a read that awaited
-  `io()`. (planned) Writes happen in Server Actions, and
-  each validates its input before touching the database.
+  `io()`. Writes happen in Server Actions, and each validates its input with zod
+  before touching the database.
 - (planned) **The database is the only state.** There is no client-side store beyond
   form state.
 
@@ -69,8 +73,9 @@ Invariants the code relies on:
   each unique per table, not a foreign key, because imported history has no forecast.
 - **App and chef values come in pairs on the forecast side** (`walk_ins_app` /
   `walk_ins_chef`, `batches_app` / `batches_chef`, …). A null chef column means not
-  overridden. (planned) "Reset to app" sets it back to null rather than copying the app
-  value.
+  overridden. "Reset to app" sets it back to null rather than copying the app value.
+  Adjust saves the chef's temperature and condition only where they differ from the
+  app's, so an Auto value the chef leaves alone stays Auto.
 - **`walk_ins_app` is the average over all past nights with a walk-in figure, rounded,
   before the weather adjustment**, so the adjustment follows the chef's weather edits;
   `walk_ins_chef`, when set, replaces the adjusted number. It is null when no past night
@@ -78,8 +83,9 @@ Invariants the code relies on:
 - **`service_forecast.covers` is the forecast as last saved**, rounded, so a past
   night's forecast doesn't change with the constants. It stays null until bookings and
   a walk-in number are set, which the `service_forecast_covers` check enforces.
-  (planned) While the night is today or ahead, it and `walk_ins_app` are recalculated
-  and saved whenever a value they are calculated from changes; once the night has
+  Each Adjust save recalculates it from the values saved with it. (planned) While the
+  night is today or ahead, it and `walk_ins_app` are also recalculated and saved
+  whenever a value they are calculated from changes elsewhere; once the night has
   passed, neither changes.
 - **`booked` is null until the chef enters the night's bookings**; null is not 0.
 - **Counts, pars and prep amounts are in the recipe's container** (e.g. ⅓ pan 6", qt
@@ -165,26 +171,38 @@ for past nights (`actualWeather`), in °F and the zip's local time.
   instead of the zip, and Today reads its time zone from there rather than
   `TIME_ZONE`.
 - **Today saves nothing, and tonight's saved `service_forecast` wins.** Each value Today
-  shows is the chef's when set, then the saved app value, and saved `covers` are shown
-  as saved; the app's live numbers fill only what isn't saved yet: `walkInAverage` over
-  the nights before tonight, and `tonightsWeather` for tonight. A fetched condition is
-  used only while `covers` is unsaved, because it changes the walk-ins, so saved covers
-  keep the condition they were worked out with even if the forecast has since changed. A
-  missing temperature is always fetched, since it doesn't affect covers. The card shows
-  whatever part it has, and says the weather couldn't load only when it has neither. The
-  fetched weather is kept per zip and night in the shared remote cache
-  (`"use cache: remote"`, since on Vercel each request may land on a fresh instance)
-  for an hour. A lookup that finds nothing throws rather than returning null, so the
-  miss isn't kept for the hour like a result. The fetch sits inside its own
-  `<Suspense>`, so only the forecast cards wait on it. The morning checklist reads only
-  what is saved.
-- (planned) Any action that first writes tonight's `service_forecast` (Adjust, or
-  Count through `item_count`) saves `walk_ins_app` from `walkInAverage`, `temp_app`
-  and `condition_app` from the weather Today shows (`cachedWeather` in
-  `lib/tonight.ts`, saving both as null when it throws), and `covers` from
-  `forecastCovers` with `covers` passed as null;
-  `walkInAverage` and `forecastCovers` are in `lib/covers.ts`. Today's "saved wins"
-  rule depends on it.
+  and Adjust show is the chef's when set, then the saved app value; the app's live
+  numbers fill only what isn't saved yet: `walkInAverage` over the nights before
+  tonight, and `tonightsWeather` for tonight. Today shows saved `covers` as saved;
+  Adjust works covers out from what is on screen. On Today (`forecastTonight` in
+  `lib/tonight.ts`) a fetched condition is used only while `covers` is unsaved,
+  because it changes the walk-ins, so saved covers keep the condition they were worked
+  out with even if the forecast has since changed. Adjust (`appWeather`) shows and
+  saves a fetched condition even once `covers` is saved, because its save works
+  `covers` out again. A missing temperature is always fetched, since it doesn't affect
+  covers. The card shows whatever part it has, and says the weather couldn't load only
+  when it has neither. The fetched weather is kept per zip and night in the shared
+  remote cache (`"use cache: remote"`, since on Vercel each request may land on a
+  fresh instance) for an hour. A lookup that finds nothing throws rather than
+  returning null, so the miss isn't kept for the hour like a result. The fetch sits
+  inside its own `<Suspense>`, so only the forecast cards wait on it. The morning
+  checklist reads only what is saved.
+- Adjust's `saveTonight` upserts tonight's `service_forecast` with `walk_ins_app` as
+  `getTonight` gives it (saved, else `walkInAverage`), `temp_app` and
+  `condition_app` as the page showed them unless one is already saved, and `covers`
+  from `forecastCovers` with `covers` passed as null. It refuses a page rendered for
+  another date. A failed save, or a request that never reaches the server, leaves the
+  form and its edits on screen with an error. After a save it revalidates `/`, so a
+  Today already visited isn't shown stale, and the form steps back to the Today that
+  opened it (found through the browser's Navigation API), or replaces Adjust with
+  Today when Adjust wasn't opened from Today, that Today is from an earlier page
+  load, or the browser has no Navigation API. If the chef has left Adjust by the
+  time the save returns, the form shows no error and doesn't step back.
+- (planned) Count, when it first writes tonight's row through `item_count`, saves
+  `walk_ins_app` from `walkInAverage`, `temp_app` and `condition_app` from the
+  weather Today shows (`cachedWeather` in `lib/tonight.ts`, saving both as null when
+  it throws), and `covers` from `forecastCovers` with `covers` passed as null.
+  Today's "saved wins" rule depends on every first write doing this.
 - (planned) The import fills `service_record.temp` and `condition` from
   `actualWeather`, only where they are null, so a recent night keeps its first
   values even if Open-Meteo later revises them. Nights left without weather, by an

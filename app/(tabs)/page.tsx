@@ -10,22 +10,17 @@ import {
   tonightsDate,
   type Tonight as TonightData,
 } from "@/lib/tonight";
-
-const card = "flex flex-col rounded-2xl border bg-card p-5 shadow-sm";
-const overline =
-  "text-[13px] leading-4 font-semibold tracking-[.08em] text-muted-foreground uppercase";
-const caption =
-  "text-[15px] leading-5 font-medium text-muted-foreground tabular-nums";
-
-const CONDITIONS = {
-  clear: "Clear",
-  cloudy: "Cloudy",
-  rain: "Rain",
-  storm: "Storm",
-} as const;
+import {
+  CONDITIONS,
+  Placeholder,
+  caption,
+  card,
+  formatDay,
+  overline,
+} from "./shared";
 
 // The covers and weather cards' heights while they load.
-const FORECAST_CARDS = ["h-56", "h-32"];
+const FORECAST_CARDS = ["h-72", "h-32"];
 
 export default function Today() {
   return (
@@ -45,23 +40,15 @@ export default function Today() {
   );
 }
 
-// "Saturday · March 14". The date is a calendar day, so it is formatted in UTC,
-// where yyyy-mm-dd parses to that day's midnight.
+// "Saturday · March 14".
 async function TonightsDate() {
-  const day = new Date(await tonightsDate());
-  const part = (options: Intl.DateTimeFormatOptions) =>
-    day.toLocaleDateString("en-US", { timeZone: "UTC", ...options });
+  const date = await tonightsDate();
   return (
     <p className={cn(overline, "font-heading text-primary-text")}>
-      {part({ weekday: "long" })} · {part({ month: "long", day: "numeric" })}
+      {formatDay(date, { weekday: "long" })} ·{" "}
+      {formatDay(date, { month: "long", day: "numeric" })}
     </p>
   );
-}
-
-function Placeholder({ cards }: { cards: string[] }) {
-  return cards.map((height) => (
-    <div key={height} className={cn(card, height)} />
-  ));
 }
 
 async function Tonight() {
@@ -169,6 +156,15 @@ async function Forecast({ tonight }: { tonight: TonightData }) {
           <Operator>=</Operator>
           <Figure line={covers.covers} label="covers" total />
         </div>
+        <Link
+          href="/adjust"
+          className={cn(
+            buttonVariants({ variant: "outline" }),
+            "mt-3 h-12 rounded-xl border-[1.5px] bg-card text-lg font-semibold",
+          )}
+        >
+          Adjust tonight
+        </Link>
       </section>
 
       <section aria-label="Weather" className={cn(card, "gap-3 px-5 py-4")}>

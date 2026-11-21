@@ -24,11 +24,12 @@ export const tonightsDate = cache(async () => {
 
 export type Tonight = NonNullable<Awaited<ReturnType<typeof getTonight>>>;
 
-// What the Today screen reads from the database for tonight. Today saves
-// nothing: tonight's service_forecast row, when one exists, holds what was
-// last saved, and its values win over the app's live ones. The walk-in average
-// fills walkInsApp here when it isn't saved; the weather is fetched later, by
-// forecastTonight. Null when there is no restaurant yet.
+// What Today and Adjust read from the database for tonight. Only Adjust's
+// saveTonight writes: tonight's service_forecast row, when one exists, holds
+// what was last saved, and its values win over the app's live ones. The
+// walk-in average fills walkInsApp here when it isn't saved; the weather is
+// fetched later, by forecastTonight or appWeather. Null when there is no
+// restaurant yet.
 export async function getTonight() {
   const date = await tonightsDate();
 
@@ -66,9 +67,9 @@ export async function getTonight() {
 
   const [records, [{ recipes, counted }]] = await Promise.all([
     // One row per past dinner, read in full so the average stays
-    // walkInAverage's. Skipped once walk_ins_app or walk_ins_chef is saved,
-    // since the average is then unused.
-    saved.walkInsApp !== null || saved.walkInsChef !== null
+    // walkInAverage's. Skipped once walk_ins_app is saved; Adjust shows the
+    // average beside the chef's walk-ins, so a chef value doesn't skip it.
+    saved.walkInsApp !== null
       ? []
       : db
           .select({
@@ -106,6 +107,8 @@ export async function getTonight() {
   ]);
 
   return {
+    restaurantId,
+    date,
     zip,
     night: {
       ...saved,
@@ -135,16 +138,32 @@ async function cachedWeather(zip: string, date: string) {
   return weather;
 }
 
+// The app's own weather for tonight, shown beside the chef's on Adjust and
+// saved by its saveTonight. Each saved app value wins, and the weather is
+// fetched only to fill one that isn't saved. Unlike forecastTonight, a fetched
+// condition is used even once covers is saved, because saving Adjust works
+// covers out again with it.
+export async function appWeather({ zip, date, night }: Tonight) {
+  const fetched =
+    night.tempApp === null || night.conditionApp === null
+      ? await cachedWeather(zip, date).catch(() => null)
+      : null;
+  return {
+    temp: night.tempApp ?? fetched?.temp ?? null,
+    condition: night.conditionApp ?? fetched?.condition ?? null,
+  };
+}
+
 // Tonight's covers and weather as Today shows them. The weather is fetched
 // only to fill what the saved row leaves unknown. A fetched condition is used
 // only while covers is unsaved, since it changes the walk-ins, so the
 // condition shown with saved covers is the one they were worked out with; the
 // temperature doesn't affect covers, so a missing one is always fetched. The
 // shown temperature is therefore null only when that fetch found nothing.
-export async function forecastTonight({ zip, night }: Tonight) {
+export async function forecastTonight({ zip, date, night }: Tonight) {
   const fetched =
     night.temp === null || (night.covers === null && night.condition === null)
-      ? await cachedWeather(zip, await tonightsDate()).catch(() => null)
+      ? await cachedWeather(zip, date).catch(() => null)
       : null;
   const fetchedCondition =
     night.covers === null ? (fetched?.condition ?? null) : null;

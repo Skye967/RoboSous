@@ -1,0 +1,77 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { cn } from "cn";
+import { appWeather, getTonight, tonightsDate } from "@/lib/tonight";
+import { Placeholder, caption, formatDay, overline } from "../shared";
+import { AdjustForm } from "./adjust-form";
+
+export default function Adjust() {
+  return (
+    <div className="flex flex-1 flex-col gap-3">
+      <header className="flex flex-col gap-1">
+        <Link
+          href="/"
+          className="inline-flex min-h-11 items-center self-start text-[15px] font-semibold text-primary-text hover:text-primary-text-strong"
+        >
+          ← Today
+        </Link>
+        <Suspense fallback={<p className="h-4" />}>
+          <NightLabel />
+        </Suspense>
+        <h1 className="font-heading text-3xl font-semibold tracking-tight">
+          Adjust tonight
+        </h1>
+      </header>
+      <Suspense
+        fallback={<Placeholder cards={["h-18", "h-44", "h-40", "h-52"]} />}
+      >
+        <Tonight />
+      </Suspense>
+    </div>
+  );
+}
+
+// "Sat · Mar 14 · dinner".
+async function NightLabel() {
+  const date = await tonightsDate();
+  return (
+    <p className={cn(overline, "font-heading text-primary-text")}>
+      {formatDay(date, { weekday: "short" })} ·{" "}
+      {formatDay(date, { month: "short", day: "numeric" })} · dinner
+    </p>
+  );
+}
+
+async function Tonight() {
+  const tonight = await getTonight();
+  if (!tonight) {
+    return (
+      <p className={caption}>
+        No restaurant yet. Load the demo bistro to see tonight.
+      </p>
+    );
+  }
+  const { date, night } = tonight;
+  const app = await appWeather(tonight);
+  const loaded = {
+    booked: night.booked,
+    walkInsApp: night.walkInsApp,
+    walkInsChef: night.walkInsChef,
+    tempApp: app.temp,
+    tempChef: night.tempChef,
+    conditionApp: app.condition,
+    conditionChef: night.conditionChef,
+  };
+
+  return (
+    // Next can keep a page's client state after it is left, which would show
+    // old edits over newly saved values. Keyed on what it loads, including
+    // the app's weather its temperature starts from, the form starts afresh
+    // when that changes.
+    <AdjustForm
+      key={JSON.stringify([date, loaded])}
+      date={date}
+      loaded={loaded}
+    />
+  );
+}

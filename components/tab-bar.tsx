@@ -27,12 +27,15 @@ export function TabBar() {
       className="sticky bottom-0 flex bg-card px-2 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px] shadow-foreground/10"
     >
       {tabs.map(({ href, label, icon: Icon }) => {
-        const active = href === `/${selected ?? ""}`;
+        const current = href === `/${selected ?? ""}`;
+        // Adjust is reached from Today and returns to it, so Today stays lit
+        // there and is the current item, but only the exact page is "page".
+        const active = current || (href === "/" && selected === "adjust");
         return (
           <Link
             key={href}
             href={href}
-            aria-current={active ? "page" : undefined}
+            aria-current={current ? "page" : active ? "true" : undefined}
             className={cn(
               "flex min-h-14 flex-1 flex-col items-center gap-1 text-[15px] font-medium",
               active ? "text-primary-text" : "text-muted-foreground",
