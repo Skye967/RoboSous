@@ -158,12 +158,13 @@ async function Lines() {
 
   return (
     <>
-      {title}
+      {/* In print the list's sheet has its own heading. */}
+      <div className="contents print:hidden">{title}</div>
       {stale && (
         <p
           className={cn(
             caption,
-            "rounded-xl bg-special-tint px-3 py-2 text-foreground",
+            "rounded-xl bg-special-tint px-3 py-2 text-foreground print:hidden",
           )}
         >
           {night.covers === null ? (
@@ -182,7 +183,7 @@ async function Lines() {
       )}
       {/* Keyed on the date, so a page kept from an earlier night starts
           afresh. */}
-      <PrepList key={date} date={date} lines={lines} />
+      <PrepList key={date} date={date} lines={lines} stale={stale} />
     </>
   );
 }

@@ -19,6 +19,7 @@ import {
   caption,
   errorText,
   section,
+  stickyFooter,
   withError,
 } from "../shared";
 import { buildPrepList } from "../prep/actions";
@@ -246,11 +247,7 @@ export function CountForm({
         );
       })}
 
-      {/* Sticks just above the tab bar; the bottom offset is TabBar's height
-          (components/tab-bar.tsx: pt-2, min-h-14 links, its pb), and -mb-4
-          cancels the tabs layout's pb-4 so it rests in the same place at the
-          end of the list. */}
-      <div className="sticky bottom-[calc(4rem_+_max(1.5rem,env(safe-area-inset-bottom)))] -mx-4 mt-auto -mb-4 bg-background px-4 pt-3 pb-4">
+      <div className={stickyFooter}>
         <button
           type="button"
           onClick={build}

@@ -20,6 +20,12 @@ export const errorText = cn(caption, "text-primary-text-strong");
 export const appLine = cn(caption, "text-right whitespace-pre-line");
 export const resetButton =
   "min-h-11 rounded-md text-[15px] font-semibold text-primary-text outline-none hover:text-primary-text-strong focus-visible:ring-3 focus-visible:ring-ring/50";
+// The bar under Count's and Prep's lists holding the screen's main button. It
+// sticks just above the tab bar: the bottom offset is TabBar's height
+// (components/tab-bar.tsx: pt-2, min-h-14 links, its pb), and -mb-4 cancels
+// the tabs layout's pb-4 so it rests in the same place at the end of the list.
+export const stickyFooter =
+  "print:hidden sticky bottom-[calc(4rem_+_max(1.5rem,env(safe-area-inset-bottom)))] -mx-4 mt-auto -mb-4 bg-background px-4 pt-3 pb-4";
 
 export const CONDITIONS = {
   clear: "Clear",

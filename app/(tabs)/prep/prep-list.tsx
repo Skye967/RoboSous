@@ -7,10 +7,12 @@ import {
   useState,
   useTransition,
 } from "react";
-import { PencilIcon } from "lucide-react";
+import { flushSync } from "react-dom";
+import { CheckIcon, PencilIcon } from "lucide-react";
 import { cn } from "cn";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { BATCH_STEP, batchesToMake } from "@/lib/prep";
+import { TIME_ZONE } from "@/lib/time-zone";
 import type { Tonight } from "@/lib/tonight";
 import {
   DoneMark,
@@ -19,10 +21,12 @@ import {
   caption,
   card,
   errorText,
+  formatDay,
   inContainer,
   overline,
   quarters,
   resetButton,
+  stickyFooter,
   withError,
 } from "../shared";
 import { savePrepItem } from "./actions";
@@ -38,7 +42,15 @@ type Line = Tonight["recipes"][number] &
 
 const chip = cn(caption, "rounded-full px-3 py-1");
 
-export function PrepList({ date, lines }: { date: string; lines: Line[] }) {
+export function PrepList({
+  date,
+  lines,
+  stale,
+}: {
+  date: string;
+  lines: Line[];
+  stale: boolean;
+}) {
   const [, startTransition] = useTransition();
   // A failed save's message, by recipe id. It stays until that line is
   // tapped again, even when a later save of another field succeeds, since
@@ -92,46 +104,59 @@ export function PrepList({ date, lines }: { date: string; lines: Line[] }) {
 
   return (
     <>
-      <div className="flex flex-wrap gap-1.5 pt-1.5">
-        <span className={cn(chip, "bg-muted text-muted-foreground")}>
-          {toPrep} to prep
-        </span>
-        <span className={cn(chip, "bg-sage-tint text-sage-text")}>
-          {done} done
-        </span>
-        <span className={cn(chip, "bg-primary-tint text-primary-text-strong")}>
-          {changed} changed by chef
-        </span>
+      {/* The phone screen; in print only the sheet shows. */}
+      <div className="contents print:hidden">
+        <div className="flex flex-wrap gap-1.5 pt-1.5">
+          <span className={cn(chip, "bg-muted text-muted-foreground")}>
+            {toPrep} to prep
+          </span>
+          <span className={cn(chip, "bg-sage-tint text-sage-text")}>
+            {done} done
+          </span>
+          <span
+            className={cn(chip, "bg-primary-tint text-primary-text-strong")}
+          >
+            {changed} changed by chef
+          </span>
+        </div>
+
+        {toMake.map((l) => (
+          <PrepLine
+            key={l.id}
+            line={l}
+            error={errors.get(l.id)}
+            save={(change) => save(l, change)}
+          />
+        ))}
+
+        <details className="group rounded-2xl border border-dashed px-4 py-1">
+          <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between rounded-md text-[15px] font-semibold tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+            Covered, no prep needed ({covered.length})
+            <span
+              aria-hidden="true"
+              className="transition-transform group-open:rotate-180"
+            >
+              ▾
+            </span>
+          </summary>
+          <ul className="flex flex-col gap-2.5 pb-3">
+            {covered.map((l) => (
+              <li key={l.id}>
+                <p className="font-semibold">{l.name}</p>
+                <p className={caption}>{onHand(l)}</p>
+              </li>
+            ))}
+          </ul>
+        </details>
+
+        <div className={stickyFooter}>
+          <Button size="cta" onClick={() => window.print()}>
+            Print prep sheet
+          </Button>
+        </div>
       </div>
 
-      {toMake.map((l) => (
-        <PrepLine
-          key={l.id}
-          line={l}
-          error={errors.get(l.id)}
-          save={(change) => save(l, change)}
-        />
-      ))}
-
-      <details className="group rounded-2xl border border-dashed px-4 py-1">
-        <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between rounded-md text-[15px] font-semibold tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-          Covered, no prep needed ({covered.length})
-          <span
-            aria-hidden="true"
-            className="transition-transform group-open:rotate-180"
-          >
-            ▾
-          </span>
-        </summary>
-        <ul className="flex flex-col gap-2.5 pb-3">
-          {covered.map((l) => (
-            <li key={l.id}>
-              <p className="font-semibold">{l.name}</p>
-              <p className={caption}>{onHand(l)}</p>
-            </li>
-          ))}
-        </ul>
-      </details>
+      <PrintSheet date={date} stale={stale} toMake={toMake} covered={covered} />
     </>
   );
 }
@@ -339,15 +364,152 @@ function PrepLine({
   );
 }
 
+// The columns of the printed sheet: done box, item, make, time, initials.
+const sheetRow = "grid grid-cols-[40px_minmax(0,1fr)_150px_92px_64px] gap-3";
+const sheetOverline = cn(overline, "text-[11px] leading-[14px]");
+const sheetTag =
+  "ml-1.5 inline-block rounded border border-primary-text px-1.5 align-[2px] text-[10px] leading-[14px] font-semibold tracking-[.04em] text-primary-text uppercase";
+const initials = "h-[22px] border-b-[1.5px] border-foreground";
+
+// The letter-size sheet shown only in print. It is for prep cooks, so it leaves
+// out covers and weather. Marks are borders and strokes rather than fills,
+// since browsers leave out backgrounds when printing by default.
+function PrintSheet({
+  date,
+  stale,
+  toMake,
+  covered,
+}: {
+  date: string;
+  stale: boolean;
+  toMake: Line[];
+  covered: Line[];
+}) {
+  // Stamped as printing starts, whether from Print prep sheet or the
+  // browser's menu. flushSync renders it before the browser lays out the
+  // page for print; a plain update would land after.
+  const [printedAt, setPrintedAt] = useState<Date | null>(null);
+  useEffect(() => {
+    const stamp = () => flushSync(() => setPrintedAt(new Date()));
+    window.addEventListener("beforeprint", stamp);
+    return () => window.removeEventListener("beforeprint", stamp);
+  }, []);
+
+  return (
+    <div className="hidden flex-col gap-5 text-foreground print:flex">
+      <header className="border-b-2 border-foreground pb-4">
+        <p className={sheetOverline}>Prep sheet · Dinner</p>
+        <h1 className="mt-1 font-heading text-[32px] leading-[38px] font-semibold tracking-[-0.01em]">
+          {formatDay(date, { weekday: "long", month: "long", day: "numeric" })}
+        </h1>
+        {stale && (
+          <p className="mt-2 text-[13px] leading-[18px] font-semibold text-primary-text-strong">
+            Out of date: update this list on Count, then print again.
+          </p>
+        )}
+      </header>
+
+      <section aria-label="Prep list">
+        <div
+          className={cn(sheetRow, "border-b-[1.5px] border-foreground pb-2")}
+        >
+          <p className={sheetOverline}>Done</p>
+          {/* Lines come sorted by prepMinutes from Lines in
+              app/(tabs)/prep/page.tsx. */}
+          <p className={sheetOverline}>Item · longest first</p>
+          <p className={sheetOverline}>Make</p>
+          <p className={sheetOverline}>Time</p>
+          <p className={sheetOverline}>Initials</p>
+        </div>
+        {toMake.map((l) => {
+          const batches = batchesToMake(l);
+          return (
+            <div
+              key={l.id}
+              className={cn(sheetRow, "break-inside-avoid border-b py-[9px]")}
+            >
+              <SheetBox done={l.done} />
+              <div className="wrap-break-word">
+                <p className="text-[17px] leading-[22px] font-semibold">
+                  {l.name}
+                  {l.special && <span className={sheetTag}>Special</span>}
+                  {edited(l) && <span className={sheetTag}>Chef</span>}
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                  {onHand(l)}
+                </p>
+                {l.note && (
+                  <p className="mt-1.5 text-[13px] leading-[18px] font-semibold text-primary-text-strong">
+                    Note: {l.note}
+                  </p>
+                )}
+              </div>
+              <div>
+                <p className="text-[17px] leading-[22px] font-bold tabular-nums">
+                  {batchWord(batches)}
+                </p>
+                <p className="mt-0.5 text-[13px] leading-4 text-muted-foreground tabular-nums">
+                  {inContainer(batches * l.containersPerBatch, l.container)}
+                </p>
+              </div>
+              <p className="text-sm leading-[22px] tabular-nums">
+                {duration(l.prepMinutes)}
+              </p>
+              <div className={cn(initials, "mt-0.5")} />
+            </div>
+          );
+        })}
+        {[0, 1].map((i) => (
+          <div key={i} className={cn(sheetRow, "h-10 items-end border-b pb-2")}>
+            <SheetBox done={false} />
+            <span />
+            <span />
+            <span />
+            <div className={initials} />
+          </div>
+        ))}
+      </section>
+
+      {covered.length > 0 && (
+        <section aria-label="Covered" className="flex flex-col gap-1">
+          <p className={sheetOverline}>Covered · no prep needed</p>
+          <p className="text-[13px] leading-[18px] text-muted-foreground tabular-nums">
+            {covered.map((l) => `${l.name} (${counted(l)})`).join(" · ")}
+          </p>
+        </section>
+      )}
+
+      <footer className="flex justify-between gap-6 border-t pt-3 text-[11px] leading-[14px] text-muted-foreground tabular-nums">
+        <span>
+          {toMake.length} {toMake.length === 1 ? "item" : "items"}
+          {printedAt && ` · Printed ${clockTime(printedAt)}`}
+        </span>
+        <span>Blank rows are for items added during the day</span>
+      </footer>
+    </div>
+  );
+}
+
+// A box to tick by hand, ticked already when the line is done.
+function SheetBox({ done }: { done: boolean }) {
+  return (
+    <span className="mt-0.5 flex size-[22px] items-center justify-center rounded border-2 border-foreground">
+      {done && <CheckIcon aria-hidden="true" className="size-4 stroke-3" />}
+    </span>
+  );
+}
+
 // The chef's batches differ from the app's.
 function edited(l: Line) {
   return l.batchesChef !== null && l.batchesChef !== l.batchesApp;
 }
 
 function onHand(l: Line) {
-  return l.amount === null
-    ? "On hand: not counted"
-    : `On hand: ${inContainer(l.amount, l.container)}`;
+  return `On hand: ${counted(l)}`;
+}
+
+function counted(l: Line) {
+  return l.amount === null ? "not counted" : inContainer(l.amount, l.container);
 }
 
 // "½ batch", "1 batch", "0 batches", "2 batches".
@@ -374,4 +536,17 @@ function duration(minutes: number) {
   const rest = minutes % 60;
   if (hours === 0) return `${rest} min`;
   return rest ? `${hours} hr ${rest} min` : `${hours} hr`;
+}
+
+// "9:40am", in the restaurant's time zone. The space before AM may be a
+// narrow no-break one, so any whitespace is removed.
+function clockTime(date: Date) {
+  return date
+    .toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: TIME_ZONE,
+    })
+    .replace(/\s/g, "")
+    .toLowerCase();
 }
