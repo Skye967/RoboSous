@@ -5,7 +5,15 @@ import { useRouter } from "next/navigation";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { forecastCovers } from "@/lib/covers";
-import { CONDITIONS, Stepper, caption, section } from "../shared";
+import {
+  CONDITIONS,
+  Stepper,
+  appLine,
+  caption,
+  errorText,
+  resetButton,
+  section,
+} from "../shared";
 import { saveTonight } from "./actions";
 
 type Condition = keyof typeof CONDITIONS;
@@ -19,8 +27,6 @@ type Loaded = {
   conditionApp: Condition | null;
   conditionChef: Condition | null;
 };
-
-const appLine = cn(caption, "text-right whitespace-pre-line");
 
 // A temperature to step from when neither the chef nor the app has one.
 const START_TEMP = 60;
@@ -217,7 +223,7 @@ export function AdjustForm({ date, loaded }: { date: string; loaded: Loaded }) {
               <button
                 type="button"
                 onClick={() => setWalkIns(null)}
-                className="min-h-11 text-[15px] font-semibold text-primary-text hover:text-primary-text-strong"
+                className={resetButton}
               >
                 Reset to app
               </button>
@@ -269,7 +275,7 @@ export function AdjustForm({ date, loaded }: { date: string; loaded: Loaded }) {
       </section>
 
       {error && (
-        <p role="alert" className={cn(caption, "text-primary-text-strong")}>
+        <p role="alert" className={errorText}>
           {error}
         </p>
       )}

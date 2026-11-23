@@ -1,9 +1,10 @@
-import { MinusIcon, PlusIcon } from "lucide-react";
+import { CheckIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { cn } from "cn";
+import type { containerEnum } from "@/db/schema";
 
-// Classes, labels and pieces shared by the prep Today, Adjust and Count screens.
-// The order tool's switcher (app/order/tool-switcher.tsx) uses `overline` and
-// `caption` too, so a change to either shows in its sheet.
+// Classes, labels and pieces shared by the prep Today, Adjust, Count and Prep
+// screens. The order tool's switcher (app/order/tool-switcher.tsx) uses
+// `overline` and `caption` too, so a change to either shows in its sheet.
 
 export const card = "flex flex-col rounded-2xl border bg-card p-5 shadow-sm";
 // A card holding one thing to edit, as on Adjust and Count.
@@ -12,6 +13,13 @@ export const overline =
   "text-[13px] leading-4 font-semibold tracking-[.08em] text-muted-foreground uppercase";
 export const caption =
   "text-[15px] leading-5 font-medium text-muted-foreground tabular-nums";
+// A failed save's message, read out when it appears through role="alert".
+export const errorText = cn(caption, "text-primary-text-strong");
+// The app's number beside a chef's edit, and the control that goes back to
+// it, as on Adjust and Prep.
+export const appLine = cn(caption, "text-right whitespace-pre-line");
+export const resetButton =
+  "min-h-11 rounded-md text-[15px] font-semibold text-primary-text outline-none hover:text-primary-text-strong focus-visible:ring-3 focus-visible:ring-ring/50";
 
 export const CONDITIONS = {
   clear: "Clear",
@@ -20,6 +28,70 @@ export const CONDITIONS = {
   storm: "Storm",
 } as const;
 
+// What cooks call each container, for one and for several.
+export const CONTAINERS: Record<
+  (typeof containerEnum.enumValues)[number],
+  { one: string; many: string }
+> = {
+  sixth_pan_2_5in: { one: '⅙ pan 2½"', many: '⅙ pans 2½"' },
+  sixth_pan_4in: { one: '⅙ pan 4"', many: '⅙ pans 4"' },
+  sixth_pan_6in: { one: '⅙ pan 6"', many: '⅙ pans 6"' },
+  third_pan_2_5in: { one: '⅓ pan 2½"', many: '⅓ pans 2½"' },
+  third_pan_4in: { one: '⅓ pan 4"', many: '⅓ pans 4"' },
+  third_pan_6in: { one: '⅓ pan 6"', many: '⅓ pans 6"' },
+  half_pan_2_5in: { one: '½ pan 2½"', many: '½ pans 2½"' },
+  half_pan_4in: { one: '½ pan 4"', many: '½ pans 4"' },
+  half_pan_6in: { one: '½ pan 6"', many: '½ pans 6"' },
+  full_pan_2_5in: { one: 'full pan 2½"', many: 'full pans 2½"' },
+  full_pan_4in: { one: 'full pan 4"', many: 'full pans 4"' },
+  full_pan_6in: { one: 'full pan 6"', many: 'full pans 6"' },
+  pint_deli: { one: "pint deli", many: "pint delis" },
+  quart_deli: { one: "qt deli", many: "qt delis" },
+  cambro_2qt: { one: "2 qt Cambro", many: "2 qt Cambros" },
+  cambro_4qt: { one: "4 qt Cambro", many: "4 qt Cambros" },
+  cambro_6qt: { one: "6 qt Cambro", many: "6 qt Cambros" },
+  cambro_8qt: { one: "8 qt Cambro", many: "8 qt Cambros" },
+  cambro_12qt: { one: "12 qt Cambro", many: "12 qt Cambros" },
+  cambro_22qt: { one: "22 qt Cambro", many: "22 qt Cambros" },
+  squeeze_bottle: { one: "squeeze bottle", many: "squeeze bottles" },
+  each: { one: "portion", many: "portions" },
+};
+
+const FRACTIONS = ["", "¼", "½", "¾"];
+
+// An amount to the nearest quarter, as cooks write it: "2¼", "¾", "0".
+export function quarters(n: number) {
+  const q = Math.round(n * 4);
+  const whole = Math.floor(q / 4);
+  const part = FRACTIONS[q % 4];
+  return whole === 0 && part ? part : `${whole}${part}`;
+}
+
+// An amount in a container, "2¼ qt delis"; one or less reads singular, as in
+// "½ qt deli", and 0 plural.
+export function inContainer(
+  n: number,
+  container: (typeof containerEnum.enumValues)[number],
+) {
+  const { one, many } = CONTAINERS[container];
+  const shown = Math.round(n * 4) / 4;
+  return `${quarters(n)} ${shown > 0 && shown <= 1 ? one : many}`;
+}
+
+// errors with the message for id set, or removed when message is null; the
+// same map when clearing a message that isn't set, so React skips the render.
+export function withError(
+  errors: Map<number, string>,
+  id: number,
+  message: string | null,
+) {
+  if (message === null && !errors.has(id)) return errors;
+  const next = new Map(errors);
+  if (message === null) next.delete(id);
+  else next.set(id, message);
+  return next;
+}
+
 // Part of a yyyy-mm-dd date, such as its weekday. The date is a calendar day,
 // so it is formatted in UTC, where yyyy-mm-dd parses to that day's midnight.
 export function formatDay(date: string, options: Intl.DateTimeFormatOptions) {
@@ -27,6 +99,18 @@ export function formatDay(date: string, options: Intl.DateTimeFormatOptions) {
     timeZone: "UTC",
     ...options,
   });
+}
+
+// A filled sage check when done, else an empty ring; the step or line it
+// marks says which in words.
+export function DoneMark({ done }: { done: boolean }) {
+  return done ? (
+    <span className="flex size-8 items-center justify-center rounded-full bg-sage">
+      <CheckIcon aria-hidden="true" className="size-5 stroke-3 text-card" />
+    </span>
+  ) : (
+    <span className="size-8 rounded-full border-2 border-muted-foreground" />
+  );
 }
 
 // What a screen shows before the demo bistro is loaded.
@@ -58,7 +142,7 @@ export function Stepper({
   onFewer,
   onMore,
 }: {
-  value: number | null;
+  value: number | string | null;
   unit?: string;
   spoken?: string;
   fewer: string;

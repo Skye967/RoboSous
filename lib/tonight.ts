@@ -4,6 +4,7 @@ import { and, eq, lt } from "drizzle-orm";
 import { cacheLife, io } from "next/cache";
 import { db } from "@/db";
 import {
+  dish,
   itemCount,
   prepList,
   recipe,
@@ -22,12 +23,29 @@ export const tonightsDate = cache(async () => {
   return today(TIME_ZONE);
 });
 
+// Every dinner the restaurant recorded before tonight, the nights the walk-in
+// average and buildPrepList's dish forecast both read.
+export function pastDinners(restaurantId: number, tonight: string) {
+  return and(
+    eq(serviceRecord.restaurantId, restaurantId),
+    eq(serviceRecord.service, "dinner"),
+    lt(serviceRecord.date, tonight),
+  );
+}
+
+// The restaurant's dishes that are switched on, the only ones buildPrepList
+// forecasts and Prep's Special tag reads.
+export function activeDishes(restaurantId: number) {
+  return and(eq(dish.restaurantId, restaurantId), eq(dish.active, true));
+}
+
 export type Tonight = NonNullable<Awaited<ReturnType<typeof getTonight>>>;
 
-// What Today, Adjust and Count read from the database for tonight. Adjust's
-// saveTonight and Count's saveCount write it: tonight's service_forecast row,
-// when one exists, holds what was last saved, and its values win over the
-// app's live ones. The walk-in average fills walkInsApp here when it isn't
+// What Today, Adjust, Count and Prep read from the database for tonight.
+// Adjust's saveTonight and Count's saveCount write it, and Prep's
+// buildPrepList writes the prep list it points to. Tonight's service_forecast
+// row, when one exists, holds what was last saved, and its values win over
+// the app's live ones. The walk-in average fills walkInsApp here when it isn't
 // saved; the weather is fetched later, by forecastTonight or appWeather. Null
 // when there is no restaurant yet.
 export async function getTonight() {
@@ -77,13 +95,7 @@ export async function getTonight() {
             reservations: serviceRecord.reservations,
           })
           .from(serviceRecord)
-          .where(
-            and(
-              eq(serviceRecord.restaurantId, restaurantId),
-              eq(serviceRecord.service, "dinner"),
-              lt(serviceRecord.date, date),
-            ),
-          ),
+          .where(pastDinners(restaurantId, date)),
     // The active recipes, in the order they were made, each with tonight's
     // count in its container; amount is null when not counted. item_count's
     // key is (night, recipe), so the join adds at most one row per recipe.
@@ -95,8 +107,11 @@ export async function getTonight() {
         name: recipe.name,
         prepType: recipe.prepType,
         container: recipe.container,
+        containersPerBatch: recipe.containersPerBatch,
+        servingsPerBatch: recipe.servingsPerBatch,
         par: recipe.par,
         minLevel: recipe.minLevel,
+        prepMinutes: recipe.prepMinutes,
         amount: itemCount.amount,
       })
       .from(recipe)
@@ -128,7 +143,8 @@ export async function getTonight() {
       condition: saved.conditionChef ?? saved.conditionApp,
     },
     recipes,
-    prepListBuilt: prepListId !== null,
+    // Null until the prep list is built.
+    prepListId,
   };
 }
 

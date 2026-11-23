@@ -87,10 +87,12 @@ export async function saveCount(
   }
 
   // Count is re-rendered with the saved counts in this response, and a Today
-  // this browser already visited is marked stale, for its checklist.
+  // and Prep this browser already visited are marked stale, for Today's
+  // checklist and Prep's on hand and stale note.
   // refresh() would re-render Count too, but called after revalidatePath it
   // stops the client marking Today stale.
   revalidatePath("/count");
   revalidatePath("/");
+  revalidatePath("/prep");
   return null;
 }

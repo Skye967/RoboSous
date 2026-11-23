@@ -86,8 +86,9 @@ export async function saveTonight(
     return { error: "Couldn't save. Try again." };
   }
 
-  // revalidatePath makes a Today this browser already visited refresh when
-  // it is shown again, so returning to it finds no stale numbers.
+  // revalidatePath makes a Today or Prep this browser already visited
+  // refresh when it is shown again, so returning to it finds no stale numbers.
   revalidatePath("/");
+  revalidatePath("/prep");
   return null;
 }

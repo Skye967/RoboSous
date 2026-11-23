@@ -82,6 +82,10 @@ export function servingsNeeded(
 // recipe_kind check in db/schema.ts makes servingsPerBatch set on a forecast
 // recipe and par set on a par recipe. A null onHand means not counted, and
 // counts as 0.
+// Batches are made whole or half. prepAmounts rounds up to it, Prep's stepper
+// steps by it and savePrepItem accepts multiples of it.
+export const BATCH_STEP = 0.5;
+
 export function prepAmounts(item: {
   prepType: PrepType;
   containersPerBatch: number;
@@ -105,13 +109,13 @@ export function prepAmounts(item: {
     shortfall = below ? target - onHand : 0;
   }
 
-  // Rounded to 6 places first, so float noise from fractional amounts
-  // (2.2 − 1.2 = 1.0000000000000002) doesn't push an exact ½ or whole batch
-  // over.
+  // The shortfall rounds up to the next BATCH_STEP. Rounded to 6 places
+  // first, so float noise from fractional amounts (2.2 − 1.2 =
+  // 1.0000000000000002) doesn't push an exact step over.
   const batches = Math.round((shortfall / item.containersPerBatch) * 1e6) / 1e6;
   return {
     forecastAmount: target,
-    batchesApp: batches <= 0 ? 0 : batches <= 0.5 ? 0.5 : Math.ceil(batches),
+    batchesApp: batches <= 0 ? 0 : Math.ceil(batches / BATCH_STEP) * BATCH_STEP,
   };
 }
 

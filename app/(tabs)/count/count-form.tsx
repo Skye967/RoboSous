@@ -8,14 +8,20 @@ import {
   useState,
   useTransition,
 } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LoaderCircleIcon } from "lucide-react";
 import { cn } from "cn";
 import { buttonVariants } from "@/components/ui/button";
-import type { containerEnum } from "@/db/schema";
 import type { Tonight } from "@/lib/tonight";
-import { Stepper, caption, section } from "../shared";
+import {
+  CONTAINERS,
+  Stepper,
+  caption,
+  errorText,
+  section,
+  withError,
+} from "../shared";
+import { buildPrepList } from "../prep/actions";
 import { saveCount } from "./actions";
 
 type Recipe = Tonight["recipes"][number];
@@ -29,41 +35,15 @@ const PARTS = [
 // Counts stay under this; saveCount's schema holds the same cap.
 const MAX = 1000;
 
-// What cooks call each container, for one and for several.
-const CONTAINERS: Record<
-  (typeof containerEnum.enumValues)[number],
-  { one: string; many: string }
-> = {
-  sixth_pan_2_5in: { one: '⅙ pan 2½"', many: '⅙ pans 2½"' },
-  sixth_pan_4in: { one: '⅙ pan 4"', many: '⅙ pans 4"' },
-  sixth_pan_6in: { one: '⅙ pan 6"', many: '⅙ pans 6"' },
-  third_pan_2_5in: { one: '⅓ pan 2½"', many: '⅓ pans 2½"' },
-  third_pan_4in: { one: '⅓ pan 4"', many: '⅓ pans 4"' },
-  third_pan_6in: { one: '⅓ pan 6"', many: '⅓ pans 6"' },
-  half_pan_2_5in: { one: '½ pan 2½"', many: '½ pans 2½"' },
-  half_pan_4in: { one: '½ pan 4"', many: '½ pans 4"' },
-  half_pan_6in: { one: '½ pan 6"', many: '½ pans 6"' },
-  full_pan_2_5in: { one: 'full pan 2½"', many: 'full pans 2½"' },
-  full_pan_4in: { one: 'full pan 4"', many: 'full pans 4"' },
-  full_pan_6in: { one: 'full pan 6"', many: 'full pans 6"' },
-  pint_deli: { one: "pint deli", many: "pint delis" },
-  quart_deli: { one: "qt deli", many: "qt delis" },
-  cambro_2qt: { one: "2 qt Cambro", many: "2 qt Cambros" },
-  cambro_4qt: { one: "4 qt Cambro", many: "4 qt Cambros" },
-  cambro_6qt: { one: "6 qt Cambro", many: "6 qt Cambros" },
-  cambro_8qt: { one: "8 qt Cambro", many: "8 qt Cambros" },
-  cambro_12qt: { one: "12 qt Cambro", many: "12 qt Cambros" },
-  cambro_22qt: { one: "22 qt Cambro", many: "22 qt Cambros" },
-  squeeze_bottle: { one: "squeeze bottle", many: "squeeze bottles" },
-  each: { one: "portion", many: "portions" },
-};
-
 export function CountForm({
   date,
   recipes,
+  built,
 }: {
   date: string;
   recipes: Recipe[];
+  // Whether tonight's prep list exists, so the button reads Update prep list.
+  built: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -72,10 +52,11 @@ export function CountForm({
   // Each recipe's latest tap, so an earlier save that returns late can't set
   // or clear that recipe's message.
   const taps = useRef(new Map<number, number>());
-  // Set when Build prep list is tapped while counts are still saving, and
-  // cleared if one of them fails, so its message is seen. The button shows a
-  // loader meanwhile.
+  // Set when Build prep list is tapped, and cleared if a count saving ahead
+  // of the build fails, so its message is seen, or if the build fails. The
+  // button shows a loader meanwhile.
   const [toPrep, setToPrep] = useState(false);
+  const [buildError, setBuildError] = useState<string | null>(null);
   // The counts from the last render, with each change shown while it saves.
   // A successful save re-renders the page with the saved counts. React holds
   // every optimistic change until all the saves under way finish, so a recipe
@@ -85,14 +66,28 @@ export function CountForm({
     (shown, [id, amount]: [number, number]) => new Map(shown).set(id, amount),
   );
 
-  // Next can keep this form's state when the chef leaves Count, so a wait to
-  // open Prep is dropped on leaving. A failed save's message stays until that
-  // recipe is tapped again, even if it lands while the chef is away: its count
-  // has already fallen back.
-  useLayoutEffect(() => () => setToPrep(false), []);
+  // Whether Count is on screen; a build that fails after the chef left
+  // reads it.
+  const onCount = useRef(false);
 
-  // A navigation goes ahead of saves still waiting their turn, so Prep opens
-  // once they are done. The loader stays until Count is left, which clears it.
+  // Next can keep this form's state when the chef leaves Count, so a wait to
+  // open Prep and a failed build's message, whose cause may be fixed
+  // elsewhere, are dropped on leaving, and a build failing later shows no
+  // message: the next tap shows it again if the cause remains. A failed
+  // save's message stays until that recipe is tapped again, even if it lands
+  // while the chef is away: its count has already fallen back.
+  useLayoutEffect(() => {
+    onCount.current = true;
+    return () => {
+      onCount.current = false;
+      setToPrep(false);
+      setBuildError(null);
+    };
+  }, []);
+
+  // A navigation goes ahead of actions still waiting their turn, so Prep
+  // opens once the saves and the build are done. The loader stays until Count
+  // is left, which clears it.
   useEffect(() => {
     if (!pending && toPrep) router.push("/prep");
   }, [pending, toPrep, router]);
@@ -126,6 +121,28 @@ export function CountForm({
   const total = recipes.length;
   const counted = recipes.filter((r) => current(r) !== null).length;
   const missing = total - counted;
+
+  // Next sends actions one at a time, so the build runs after the counts
+  // already saving. One that fails still leaves the build to run with the
+  // count last saved; the chef fixes it and builds again, which keeps the
+  // chef's edits on the list.
+  function build() {
+    if (toPrep) return;
+    setBuildError(null);
+    setToPrep(true);
+    startTransition(async () => {
+      let result: { error: string } | null;
+      try {
+        result = await buildPrepList({ date });
+      } catch {
+        result = { error: "Couldn't build. Try again." };
+      }
+      if (result) {
+        setToPrep(false);
+        if (onCount.current) setBuildError(result.error);
+      }
+    });
+  }
 
   return (
     <>
@@ -221,10 +238,7 @@ export function CountForm({
               </div>
             )}
             {error && (
-              <p
-                role="alert"
-                className={cn(caption, "text-primary-text-strong")}
-              >
+              <p role="alert" className={errorText}>
                 {error}
               </p>
             )}
@@ -237,33 +251,19 @@ export function CountForm({
           cancels the tabs layout's pb-4 so it rests in the same place at the
           end of the list. */}
       <div className="sticky bottom-[calc(4rem_+_max(1.5rem,env(safe-area-inset-bottom)))] -mx-4 mt-auto -mb-4 bg-background px-4 pt-3 pb-4">
-        <Link
-          href="/prep"
-          onClick={(event) => {
-            // Opening in a new tab is left to the browser, as Link does.
-            if (
-              !pending ||
-              event.metaKey ||
-              event.ctrlKey ||
-              event.shiftKey ||
-              event.altKey ||
-              event.button !== 0
-            ) {
-              return;
-            }
-            event.preventDefault();
-            setToPrep(true);
-          }}
+        <button
+          type="button"
+          onClick={build}
           className={cn(buttonVariants({ size: "cta" }), "flex-col gap-0")}
         >
-          Build prep list
+          {built ? "Update prep list" : "Build prep list"}
           {toPrep ? (
             <span className="flex items-center gap-1.5 text-sm leading-[18px] font-medium">
               <LoaderCircleIcon
                 aria-hidden="true"
                 className="size-3.5 animate-spin motion-reduce:animate-none"
               />
-              Saving counts…
+              Building prep list…
             </span>
           ) : (
             missing > 0 && (
@@ -272,25 +272,17 @@ export function CountForm({
               </span>
             )
           )}
-        </Link>
-        {/* A change inside the link isn't announced, so this says it. */}
+        </button>
+        {/* A change inside the button isn't announced, so this says it. */}
         <span role="status" className="sr-only">
-          {toPrep && "Saving counts…"}
+          {toPrep && "Building prep list…"}
         </span>
+        {buildError && (
+          <p role="alert" className={cn(errorText, "pt-2")}>
+            {buildError}
+          </p>
+        )}
       </div>
     </>
   );
-}
-
-// errors with recipe id's message set, or removed when message is null.
-function withError(
-  errors: Map<number, string>,
-  id: number,
-  message: string | null,
-) {
-  if (message === null && !errors.has(id)) return errors;
-  const next = new Map(errors);
-  if (message === null) next.delete(id);
-  else next.set(id, message);
-  return next;
 }
