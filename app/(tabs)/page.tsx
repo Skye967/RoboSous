@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { CheckIcon } from "lucide-react";
 import { cn } from "cn";
 import { buttonVariants } from "@/components/ui/button";
 import type { Line } from "@/lib/covers";
@@ -12,6 +11,7 @@ import {
 } from "@/lib/tonight";
 import {
   CONDITIONS,
+  DoneMark,
   NoRestaurant,
   Placeholder,
   caption,
@@ -56,11 +56,15 @@ async function Tonight() {
   const tonight = await getTonight();
   if (!tonight) return <NoRestaurant />;
 
-  const { night, prepListBuilt } = tonight;
+  const { night } = tonight;
+  const prepListBuilt = tonight.prepListId !== null;
   const recipes = tonight.recipes.length;
   const counted = tonight.recipes.filter((r) => r.amount !== null).length;
   const weatherSaved = night.temp !== null && night.condition !== null;
   const allCounted = recipes > 0 && counted >= recipes;
+  // buildPrepList needs tonight's saved covers, which Adjust saves once it
+  // has bookings and a walk-in number.
+  const needsCovers = allCounted && night.covers === null;
 
   return (
     <>
@@ -100,25 +104,29 @@ async function Tonight() {
             detail={
               prepListBuilt
                 ? "Built"
-                : allCounted
-                  ? "Ready to build"
-                  : "Ready after the count"
+                : needsCovers
+                  ? "Set tonight's covers first"
+                  : allCounted
+                    ? "Ready to build"
+                    : "Ready after the count"
             }
           />
         </ul>
       </section>
 
       <Link
-        href={prepListBuilt || allCounted ? "/prep" : "/count"}
+        href={prepListBuilt ? "/prep" : needsCovers ? "/adjust" : "/count"}
         className={cn(buttonVariants({ size: "cta" }), "mt-auto")}
       >
         {prepListBuilt
           ? "Open prep list"
-          : allCounted
-            ? "Build prep list"
-            : counted > 0
-              ? "Continue count"
-              : "Start count"}
+          : needsCovers
+            ? "Adjust tonight"
+            : allCounted
+              ? "Build prep list"
+              : counted > 0
+                ? "Continue count"
+                : "Start count"}
       </Link>
     </>
   );
@@ -245,16 +253,7 @@ function Step({
   return (
     <li className="flex items-center gap-1">
       <span className="flex size-14 shrink-0 items-center justify-center">
-        {done ? (
-          <span className="flex size-8 items-center justify-center rounded-full bg-sage">
-            <CheckIcon
-              aria-hidden="true"
-              className="size-5 stroke-3 text-card"
-            />
-          </span>
-        ) : (
-          <span className="size-8 rounded-full border-2 border-muted-foreground" />
-        )}
+        <DoneMark done={done} />
       </span>
       <div>
         <p

@@ -30,6 +30,7 @@ async function Counts() {
       key={tonight.date}
       date={tonight.date}
       recipes={tonight.recipes}
+      built={tonight.prepListId !== null}
     />
   );
 }

@@ -259,7 +259,7 @@ describe("prepAmounts", () => {
     it("makes back up to par when below prep-when-below", () => {
       expect(prepAmounts({ ...aioli, servings: 0, onHand: 1 })).toEqual({
         forecastAmount: 4,
-        batchesApp: 2,
+        batchesApp: 1.5,
       });
     });
 
@@ -300,14 +300,17 @@ describe("prepAmounts", () => {
     });
   });
 
-  it("rounds ½ batch or less to ½, more up to whole batches", () => {
+  it("rounds up to the next half batch", () => {
     const batches = (servings: number) =>
       prepAmounts({ ...greens, servings, onHand: 0 }).batchesApp;
     expect(batches(10)).toBe(0.5); // ⅓ batch
     expect(batches(15)).toBe(0.5); // exactly ½
     expect(batches(15.03)).toBe(1); // 0.501 batch
     expect(batches(30)).toBe(1); // exactly 1
-    expect(batches(31)).toBe(2); // just over 1
+    expect(batches(31)).toBe(1.5); // just over 1
+    expect(batches(45)).toBe(1.5); // exactly 1½
+    expect(batches(46)).toBe(2); // just over 1½
+    expect(batches(130)).toBe(4.5); // 4⅓
   });
 
   it("counts an uncounted recipe as 0 on hand", () => {

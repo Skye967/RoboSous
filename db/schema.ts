@@ -286,8 +286,8 @@ export const prepList = pgTable("prep_list", {
 // forecast_amount is the recipe's target in containers (for a par recipe, its
 // par). It and batches_app must be saved when the list is built and not
 // recalculated, so the batches don't shift under the cooks during the day. A
-// null batches_chef means not overridden. 0 batches means the recipe is
-// covered.
+// null batches_chef means not overridden. A line is covered, no prep
+// needed, when batches_app is 0 with no batches_chef and no note.
 export const prepItem = pgTable(
   "prep_item",
   {

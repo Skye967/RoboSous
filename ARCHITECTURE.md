@@ -16,13 +16,37 @@ Count (`/count`) lists the active recipes, read with tonight by `getTonight` in
 `lib/tonight.ts`, each with a stepper in its container and ¼, ½ and ¾ partials for
 every container but `each`. Each tap shows the new count at once and saves that
 recipe's whole amount to `item_count` with the `saveCount` Server Action beside it,
-which revalidates `/count` and `/`. A failed save puts the card back to its saved
+which revalidates `/count`, `/` and `/prep`. A failed save puts the card back to its saved
 count and shows an error on it until it is tapped again. The "Build prep list"
-button says how many recipes are uncounted; tapped while counts are saving, it
-shows a loader and opens Prep once they finish, unless one fails (so its error is
-seen) or the chef leaves Count first. Today's checklist counts from the same recipe
-rows.
-Prep and Sales are placeholder titles so far.
+button says how many recipes are uncounted, and reads "Update prep list" once the
+list exists. Tapped, it runs `buildPrepList` (in `app/(tabs)/prep/actions.ts`)
+after any counts still saving, shows a loader, and opens Prep when all of them
+finish, unless a save or the build fails (so its error is seen) or the chef leaves
+Count first. Today's checklist counts from the same recipe rows. Its button goes
+to Count until the list is built, or to Adjust once everything is counted but
+tonight's `covers` isn't saved, since the build needs it.
+Prep (`/prep`) shows tonight's list from `getTonight`'s active recipes and the
+`prep_item` rows: longest `prep_minutes` first, each with on hand and the batches
+to make with what they fill, and a Special tag when every active dish using the
+recipe is a special. A line the app made 0 batches for, with no chef batches and
+no note, sits under "Covered", which shows neither; a chef value of 0 or a note
+keeps it in the list. The chef's batches, note and done check save per line with
+`savePrepItem`, sending only what changed so another device's save keeps the
+rest, shown at once and put back with an error if the save fails, as on Count.
+Stepping onto the app's number clears the chef's, except at 0, and "Reset to
+app" clears any chef value, moving an app-0 line with no note to Covered.
+`savePrepItem` finds
+the line through tonight's dinner row in one query rather than through
+`getTonight`. On hand and the covers in the header are read live, so when
+tonight's row or a count was saved after the list was last built (comparing
+`updated_at` in Postgres against the time the build started reading), or an
+active recipe has no line, Prep says so and sends the chef to Count to update
+it, or first to Adjust when tonight's covers aren't set. Any save that starts
+after the build does counts, even one that changes nothing. Before a list
+exists, Prep sends the chef to Count to build it, or first to Adjust when
+tonight's covers aren't set. On Count, a build that fails after the chef has
+left shows no message on return; the next tap shows it if the cause remains.
+Sales is a placeholder title so far.
 The app installs to a phone home screen from `app/manifest.ts`, with no service worker.
 `app/icon.svg` is the browser icon; `scripts/icons.ts` renders it to the two PNGs in
 `public/` that the manifest lists, and to `app/apple-icon.png`, the iOS home-screen
@@ -33,11 +57,11 @@ schema is `db/schema.ts`, drizzle-kit generates migrations from it into `drizzle
 `db/seed.ts`, which loads the demo bistro, connect through `db/direct.ts`, on the
 unpooled URL. All ten tables are in `db/schema.ts`, and their migrations in `drizzle/`.
 The app connects through `db/index.ts`, on Neon's pooled `DATABASE_URL`, and imports
-`server-only`. `lib/tonight.ts` reads tonight for Today, Adjust and Count;
+`server-only`. `lib/tonight.ts` reads tonight for Today, Adjust, Count and Prep;
 `app/(tabs)/error.tsx` stands in for a tab's screen that fails to load. The
 restaurant's time zone is `TIME_ZONE` in `lib/time-zone.ts`: it sets tonight's date
-(`tonightsDate` in `lib/tonight.ts`) for Today, Adjust and Count, and the date
-`saveTonight` and `saveCount` check against, and the seed uses it. The covers forecast and the prep
+(`tonightsDate` in `lib/tonight.ts`) for Today, Adjust, Count and Prep, and the
+date `saveTonight`, `saveCount`, `buildPrepList` and `savePrepItem` check against, and the seed uses it. The covers forecast and the prep
 calculation are plain functions in `lib/covers.ts` and `lib/prep.ts`, each tested beside
 it. `lib/weather.ts` fetches a night's weather from Open-Meteo, also tested beside it
 with the network stubbed.
@@ -57,7 +81,7 @@ Chef     ┘     via Drizzle      └─ Prep / Print     (batches to make)
 - **Forecast logic is plain functions** with no I/O: plain data in, plain data out
   (`lib/covers.ts` and `lib/prep.ts`, tested beside them). Today calls
   `lib/covers.ts`, and so do Adjust's form, for its live totals, and its Server
-  Action; (planned) the prep list calls the rest.
+  Action; `buildPrepList` calls the rest, and the prep list `batchesToMake`.
 - **Reads happen in Server Components and never write.** A read that needs the clock
   or the database calls `io()` first and sits inside `<Suspense>`, so the build
   prerenders only the shell around it. A `"use cache"` function is the exception: it
@@ -113,8 +137,10 @@ Invariants the code relies on:
 - **No `item_count` row means not counted.** The prep math treats it as 0 on hand.
   Count shows it as "—"; a count of 0 is a row.
 - **`prep_item.forecast_amount` and `batches_app` are stored**, not recalculated on
-  read. (planned) They are saved when the list is built, so the batches don't shift
-  under the cooks during the day.
+  read. They are saved when the list is built, so the batches don't shift under the
+  cooks during the day, and change only when the list is built again from Count,
+  which leaves `batches_chef`, `note` and `done` as they were. Building needs
+  tonight's saved `covers`, so bookings come first.
 - **The raw POS report is kept as `jsonb`**, and anything the forecast reads is a real
   column. (planned) The app does not edit the report.
 - **Walk-ins = `covers` − `reservations`** on `service_record`. `reservations` is null
@@ -145,16 +171,16 @@ Invariants the code relies on:
   night from its first sale on, leaving out nights with no covers and any sales on them,
   so a dish added partway through isn't diluted by the nights before it. Nights it sold
   none after that count. Until its first sale a special uses its `estimate`, a nightly
-  count not scaled by covers, and a regular dish forecasts 0. (planned) The prep list
-  passes the active dishes and every past night.
+  count not scaled by covers, and a regular dish forecasts 0. `buildPrepList` passes
+  the active dishes and every past night.
 - **Forecast recipes:** need = dishes forecast × servings per plate, and in containers
   = servings ÷ servings per container. With a minimum before service, the target is the
   higher of need and minimum. Shortfall = target − on hand.
 - **Par recipes** (condiments): below "prep when below", or with no minimum set, make
   back up to par. Their use never reaches the POS, so dish sales don't drive them.
-- **Batches:** a shortfall of up to ½ batch rounds up to ½; anything more rounds up to
-  whole batches, and no shortfall makes none. The chef's batches, when set, replace the
-  app's. The dish, recipe and batch rules are in `lib/prep.ts`.
+- **Batches:** batches are made whole or half, so a shortfall rounds up to the next
+  half batch (1.2 makes 1½), and no shortfall makes none. The chef's batches, when set,
+  replace the app's and step in halves too. The dish, recipe and batch rules are in `lib/prep.ts`.
 
 ## Weather
 
@@ -205,8 +231,8 @@ for past nights (`actualWeather`), in °F and the zip's local time.
   `condition_app` as the page showed them unless one is already saved, and `covers`
   from `forecastCovers` with `covers` passed as null. It refuses a page rendered for
   another date. A failed save, or a request that never reaches the server, leaves the
-  form and its edits on screen with an error. After a save it revalidates `/`, so a
-  Today already visited isn't shown stale, and the form steps back to the Today that
+  form and its edits on screen with an error. After a save it revalidates `/` and `/prep`, so
+  a Today or Prep already visited isn't shown stale, and the form steps back to the Today that
   opened it (found through the browser's Navigation API), or replaces Adjust with
   Today when Adjust wasn't opened from Today, that Today is from an earlier page
   load, or the browser has no Navigation API. If the chef has left Adjust by the

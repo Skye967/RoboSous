@@ -31,6 +31,8 @@
   --color-sage: var(--sage);
   --color-sage-text: var(--sage-text);
   --color-sage-tint: var(--sage-tint);
+  --color-special-text: var(--special-text);
+  --color-special-tint: var(--special-tint);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -68,6 +70,9 @@
   --sage: #6b7f4e;
   --sage-text: #4f5e38;
   --sage-tint: #e6ebdd;
+  /* The Special tag, chef notes and the stale-list note on the prep list. */
+  --special-text: #8a5a00;
+  --special-tint: #f8edd3;
   --border: #e8e1d6;
   --input: #e8e1d6;
   /* Components draw the focus ring at 50% (`ring-ring/50`, `outline-ring/50`).
