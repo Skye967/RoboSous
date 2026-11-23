@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { cn } from "cn";
 import { appWeather, getTonight, tonightsDate } from "@/lib/tonight";
-import { Placeholder, caption, formatDay, overline } from "../shared";
+import { NoRestaurant, Placeholder, formatDay, overline } from "../shared";
 import { AdjustForm } from "./adjust-form";
 
 export default function Adjust() {
@@ -44,13 +44,7 @@ async function NightLabel() {
 
 async function Tonight() {
   const tonight = await getTonight();
-  if (!tonight) {
-    return (
-      <p className={caption}>
-        No restaurant yet. Load the demo bistro to see tonight.
-      </p>
-    );
-  }
+  if (!tonight) return <NoRestaurant />;
   const { date, night } = tonight;
   const app = await appWeather(tonight);
   const loaded = {

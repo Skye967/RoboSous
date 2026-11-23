@@ -18,6 +18,8 @@ const tabs = [
 ] as const;
 
 // Rendered from app/(tabs)/layout.tsx, so the segment is the one below that layout.
+// CountForm's sticky footer sits just above this bar, offset by its height
+// (pt-2, the min-h-14 links and its pb); change them together.
 export function TabBar() {
   const selected = useSelectedLayoutSegment();
 
