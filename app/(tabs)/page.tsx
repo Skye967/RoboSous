@@ -12,6 +12,7 @@ import {
 } from "@/lib/tonight";
 import {
   CONDITIONS,
+  NoRestaurant,
   Placeholder,
   caption,
   card,
@@ -53,15 +54,11 @@ async function TonightsDate() {
 
 async function Tonight() {
   const tonight = await getTonight();
-  if (!tonight) {
-    return (
-      <p className={caption}>
-        No restaurant yet. Load the demo bistro to see tonight.
-      </p>
-    );
-  }
+  if (!tonight) return <NoRestaurant />;
 
-  const { night, recipes, counted, prepListBuilt } = tonight;
+  const { night, prepListBuilt } = tonight;
+  const recipes = tonight.recipes.length;
+  const counted = tonight.recipes.filter((r) => r.amount !== null).length;
   const weatherSaved = night.temp !== null && night.condition !== null;
   const allCounted = recipes > 0 && counted >= recipes;
 

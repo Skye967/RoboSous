@@ -22,7 +22,17 @@ The prep tool's phone screens Today (`/`), Prep, Count and Sales sit in the
 covers, weather and morning checklist, and links to Adjust (`/adjust`, in the same
 group, with Today lit in the tab bar), where the chef edits tonight's bookings,
 walk-ins and weather and saves them with the `saveTonight` Server Action beside it.
-The other three tabs are placeholder titles so far.
+Count (`/count`) lists the active recipes, read with tonight by `getTonight` in
+`lib/tonight.ts`, each with a stepper in its container and ¼, ½ and ¾ partials for
+every container but `each`. Each tap shows the new count at once and saves that
+recipe's whole amount to `item_count` with the `saveCount` Server Action beside it,
+which revalidates `/count` and `/`. A failed save puts the card back to its saved
+count and shows an error on it until it is tapped again. The "Build prep list"
+button says how many recipes are uncounted; tapped while counts are saving, it
+shows a loader and opens Prep once they finish, unless one fails (so its error is
+seen) or the chef leaves Count first. Today's checklist counts from the same recipe
+rows.
+Prep and Sales are placeholder titles so far.
 The app installs to a phone home screen from `app/manifest.ts`, with no service worker.
 `app/icon.svg` is the browser icon; `scripts/icons.ts` renders it to the two PNGs in
 `public/` that the manifest lists, and to `app/apple-icon.png`, the iOS home-screen
@@ -33,12 +43,14 @@ schema is `db/schema.ts`, drizzle-kit generates migrations from it into `drizzle
 `db/seed.ts`, which loads the demo bistro, connect through `db/direct.ts`, on the
 unpooled URL. All ten tables are in `db/schema.ts`, and their migrations in `drizzle/`.
 The app connects through `db/index.ts`, on Neon's pooled `DATABASE_URL`, and imports
-`server-only`. `lib/tonight.ts` reads what prep Today shows; `app/(tabs)/error.tsx`
-stands in for a prep tab's screen that fails to load. The restaurant's time zone is
-`TIME_ZONE` in `lib/time-zone.ts`, shared by `lib/tonight.ts` and the seed. The
-covers forecast and the prep calculation are plain functions in `lib/covers.ts` and
-`lib/prep.ts`, each tested beside it. `lib/weather.ts` fetches a night's weather from
-Open-Meteo, also tested beside it with the network stubbed.
+`server-only`. `lib/tonight.ts` reads tonight for prep Today, Adjust and Count;
+`app/(tabs)/error.tsx` stands in for a prep tab's screen that fails to load. The
+restaurant's time zone is `TIME_ZONE` in `lib/time-zone.ts`: it sets tonight's date
+(`tonightsDate` in `lib/tonight.ts`) for prep Today, Adjust and Count, and the date
+`saveTonight` and `saveCount` check against, and the seed uses it. The covers forecast
+and the prep calculation are plain functions in `lib/covers.ts` and `lib/prep.ts`,
+each tested beside it. `lib/weather.ts` fetches a night's weather from Open-Meteo,
+also tested beside it with the network stubbed.
 
 ## Shape of the app
 
@@ -119,6 +131,7 @@ Invariants the code relies on:
   writing a component and switching a recipe with components to `par` both have to
   check it.
 - **No `item_count` row means not counted.** The prep math treats it as 0 on hand.
+  Count shows it as "—"; a count of 0 is a row.
 - **`prep_item.forecast_amount` and `batches_app` are stored**, not recalculated on
   read. (planned) They are saved when the list is built, so the batches don't shift
   under the cooks during the day.
@@ -218,11 +231,12 @@ for past nights (`actualWeather`), in °F and the zip's local time.
   Today when Adjust wasn't opened from Today, that Today is from an earlier page
   load, or the browser has no Navigation API. If the chef has left Adjust by the
   time the save returns, the form shows no error and doesn't step back.
-- (planned) Count, when it first writes tonight's row through `item_count`, saves
-  `walk_ins_app` from `walkInAverage`, `temp_app` and `condition_app` from the
-  weather Today shows (`cachedWeather` in `lib/tonight.ts`, saving both as null when
-  it throws), and `covers` from `forecastCovers` with `covers` passed as null.
-  Today's "saved wins" rule depends on every first write doing this.
+- Count's `saveCount`, when tonight has no `service_forecast` row yet, creates it
+  before writing the `item_count`: `walk_ins_app` as `getTonight` gives it
+  (`walkInAverage`), and `temp_app` and `condition_app` from `appWeather`, both null
+  when the fetch fails. `covers` stays null, since a new row has no `booked`. Today's
+  "saved wins" rule depends on every first write saving these. Like `saveTonight`, it
+  refuses a page rendered for another date.
 - (planned) The import fills `service_record.temp` and `condition` from
   `actualWeather`, only where they are null, so a recent night keeps its first
   values even if Open-Meteo later revises them. Nights left without weather, by an
