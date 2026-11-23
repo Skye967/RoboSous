@@ -2,11 +2,10 @@
 
 import { useLayoutEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { MinusIcon, PlusIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { forecastCovers } from "@/lib/covers";
-import { CONDITIONS, caption, card } from "../shared";
+import { CONDITIONS, Stepper, caption, section } from "../shared";
 import { saveTonight } from "./actions";
 
 type Condition = keyof typeof CONDITIONS;
@@ -21,7 +20,6 @@ type Loaded = {
   conditionChef: Condition | null;
 };
 
-const section = cn(card, "gap-2.5 px-4 py-3.5");
 const appLine = cn(caption, "text-right whitespace-pre-line");
 
 // A temperature to step from when neither the chef nor the app has one.
@@ -310,57 +308,6 @@ function Top({
       >
         {edited ? "Edited" : auto}
       </span>
-    </div>
-  );
-}
-
-// The value with − and + either side. A missing onFewer disables −, which is
-// how counts stop at 0.
-function Stepper({
-  value,
-  unit = "",
-  fewer,
-  more,
-  onFewer,
-  onMore,
-}: {
-  value: number | null;
-  unit?: string;
-  fewer: string;
-  more: string;
-  onFewer?: () => void;
-  onMore: () => void;
-}) {
-  const round =
-    "flex size-14 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
-  return (
-    <div className="flex items-center gap-1">
-      <button
-        type="button"
-        aria-label={fewer}
-        disabled={!onFewer}
-        onClick={onFewer}
-        className={cn(round, "bg-muted")}
-      >
-        <MinusIcon aria-hidden="true" className="size-6 stroke-[2.5]" />
-      </button>
-      <span
-        aria-live="polite"
-        className="min-w-16 text-center text-[26px] leading-[30px] font-bold tracking-tight tabular-nums"
-      >
-        {value === null ? "—" : `${value}${unit}`}
-      </span>
-      <button
-        type="button"
-        aria-label={more}
-        onClick={onMore}
-        className={cn(round, "bg-primary-tint")}
-      >
-        <PlusIcon
-          aria-hidden="true"
-          className="size-6 stroke-[2.5] text-primary"
-        />
-      </button>
     </div>
   );
 }

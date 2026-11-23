@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { and, count, eq, lt } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 import { cacheLife, io } from "next/cache";
 import { db } from "@/db";
 import {
@@ -24,12 +24,12 @@ export const tonightsDate = cache(async () => {
 
 export type Tonight = NonNullable<Awaited<ReturnType<typeof getTonight>>>;
 
-// What Today and Adjust read from the database for tonight. Only Adjust's
-// saveTonight writes: tonight's service_forecast row, when one exists, holds
-// what was last saved, and its values win over the app's live ones. The
-// walk-in average fills walkInsApp here when it isn't saved; the weather is
-// fetched later, by forecastTonight or appWeather. Null when there is no
-// restaurant yet.
+// What Today, Adjust and Count read from the database for tonight. Adjust's
+// saveTonight and Count's saveCount write it: tonight's service_forecast row,
+// when one exists, holds what was last saved, and its values win over the
+// app's live ones. The walk-in average fills walkInsApp here when it isn't
+// saved; the weather is fetched later, by forecastTonight or appWeather. Null
+// when there is no restaurant yet.
 export async function getTonight() {
   const date = await tonightsDate();
 
@@ -65,7 +65,7 @@ export async function getTonight() {
   if (!place) return null;
   const { restaurantId, zip, forecastId, prepListId, ...saved } = place;
 
-  const [records, [{ recipes, counted }]] = await Promise.all([
+  const [records, recipes] = await Promise.all([
     // One row per past dinner, read in full so the average stays
     // walkInAverage's. Skipped once walk_ins_app is saved; Adjust shows the
     // average beside the chef's walk-ins, so a chef value doesn't skip it.
@@ -84,14 +84,20 @@ export async function getTonight() {
               lt(serviceRecord.date, date),
             ),
           ),
-    // The active recipes, and how many have a count tonight. item_count's key
-    // is (night, recipe), so the join adds at most one row per recipe. Counts
-    // hang off tonight's row, and ids start at 1, so -1 matches none before
-    // the row exists.
+    // The active recipes, in the order they were made, each with tonight's
+    // count in its container; amount is null when not counted. item_count's
+    // key is (night, recipe), so the join adds at most one row per recipe.
+    // Counts hang off tonight's row, and ids start at 1, so -1 matches none
+    // before the row exists.
     db
       .select({
-        recipes: count(recipe.id),
-        counted: count(itemCount.recipeId),
+        id: recipe.id,
+        name: recipe.name,
+        prepType: recipe.prepType,
+        container: recipe.container,
+        par: recipe.par,
+        minLevel: recipe.minLevel,
+        amount: itemCount.amount,
       })
       .from(recipe)
       .leftJoin(
@@ -103,13 +109,16 @@ export async function getTonight() {
       )
       .where(
         and(eq(recipe.restaurantId, restaurantId), eq(recipe.active, true)),
-      ),
+      )
+      .orderBy(recipe.id),
   ]);
 
   return {
     restaurantId,
     date,
     zip,
+    // Null until something saves tonight's row.
+    forecastId,
     night: {
       ...saved,
       walkInsApp: saved.walkInsApp ?? walkInAverage(records),
@@ -119,7 +128,6 @@ export async function getTonight() {
       condition: saved.conditionChef ?? saved.conditionApp,
     },
     recipes,
-    counted,
     prepListBuilt: prepListId !== null,
   };
 }
@@ -139,10 +147,11 @@ async function cachedWeather(zip: string, date: string) {
 }
 
 // The app's own weather for tonight, shown beside the chef's on Adjust and
-// saved by its saveTonight. Each saved app value wins, and the weather is
-// fetched only to fill one that isn't saved. Unlike forecastTonight, a fetched
-// condition is used even once covers is saved, because saving Adjust works
-// covers out again with it.
+// saved by Adjust's saveTonight, or by Count's saveCount when it creates
+// tonight's row. Each saved app value wins, and the weather is fetched only to
+// fill one that isn't saved. Unlike forecastTonight, a fetched condition is
+// used even once covers is saved, because saving Adjust works covers out again
+// with it.
 export async function appWeather({ zip, date, night }: Tonight) {
   const fetched =
     night.tempApp === null || night.conditionApp === null
