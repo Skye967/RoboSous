@@ -47,16 +47,16 @@ const TABS = {
 } as const;
 
 // Rendered from app/(tabs)/layout.tsx and app/order/layout.tsx, so the segment
-// is the one below the tool's layout. CountForm's sticky footer sits just above
-// this bar, offset by its height (pt-2, the min-h-14 links and its pb); change
-// them together.
+// is the one below the tool's layout. `stickyFooter` in app/(tabs)/shared.tsx
+// sits just above this bar, offset by its height (pt-2, the min-h-14 links and
+// its pb); change them together.
 export function TabBar({ tool }: { tool: keyof typeof TABS }) {
   const selected = useSelectedLayoutSegment();
 
   return (
     <nav
       aria-label="Main"
-      className="sticky bottom-0 flex bg-card px-2 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px] shadow-foreground/10"
+      className="sticky bottom-0 flex bg-card px-2 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px] shadow-foreground/10 print:hidden"
     >
       {TABS[tool].map(({ segment, href, label, icon: Icon }) => {
         const current = segment === selected;

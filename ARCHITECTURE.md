@@ -54,8 +54,13 @@ active recipe has no line, Prep says so and sends the chef to Count to update
 it, or first to Adjust when tonight's covers aren't set. Any save that starts
 after the build does counts, even one that changes nothing. Before a list
 exists, Prep sends the chef to Count to build it, or first to Adjust when
-tonight's covers aren't set. On Count, a build that fails after the chef has
-left shows no message on return; the next tap shows it if the cause remains.
+tonight's covers aren't set. Once the list exists, Prep's "Print prep sheet"
+button opens the browser's print dialog; in print, the screen hides and a
+letter-size sheet of the same lines shows instead (`PrintSheet` in
+`app/(tabs)/prep/prep-list.tsx`, with `@page` in `app/globals.css`), stamped with
+the time printing started and marked when the list is out of date. On Count, a
+build that fails after the chef has left shows no message on return; the next tap
+shows it if the cause remains.
 Sales is a placeholder title so far.
 The app installs to a phone home screen from `app/manifest.ts`, with no service worker.
 `app/icon.svg` is the browser icon; `scripts/icons.ts` renders it to the two PNGs in
@@ -83,15 +88,17 @@ One Next.js app holds two tools, prep and order. They share one design and the r
 below for reading and saving data; (planned) the order tool's data joins prep's in the
 one database.
 
-(planned) The prep tool serves three things: phone screens for the daily routine
-(Today, Adjust, Count, Prep, Sales), tablet screens for Setup, and a printable prep
-sheet, with data flowing like this:
+The prep tool serves three things: phone screens for the daily routine (Today,
+Adjust, Count, Prep, Sales), a printable prep sheet, and (planned) tablet screens for
+Setup, with data flowing like this:
 
 ```
 POS CSV ─┐                      ┌─ Today / Adjust   (covers forecast)
 Weather ─┼─▶ Postgres (Neon) ──▶├─ Count            (on-hand by container)
 Chef     ┘     via Drizzle      └─ Prep / Print     (batches to make)
 ```
+
+(planned) Sales come in from the POS CSV.
 
 (planned) The order tool's phone screens (Today, Count, Order, Guide) turn a photo of
 the paper inventory count into an order list grouped by vendor.

@@ -70,7 +70,7 @@
   --sage: #6b7f4e;
   --sage-text: #4f5e38;
   --sage-tint: #e6ebdd;
-  /* The Special tag, chef notes and the stale-list note on the prep list. */
+  /* The Special tag, chef notes and the stale-list note on the Prep screen. */
   --special-text: #8a5a00;
   --special-tint: #f8edd3;
   --border: #e8e1d6;
@@ -83,12 +83,20 @@
   --radius: 0.75rem;
 }
 
+/* Letter paper for any page printed from the app; the margin suits Prep's
+   sheet. */
+@page {
+  size: letter;
+  margin: 0.5in;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    /* Paper stays white when a browser prints backgrounds. */
+    @apply bg-background text-foreground print:bg-transparent;
   }
   html {
     @apply font-sans;
