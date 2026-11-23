@@ -5,7 +5,7 @@ export default function TabsLayout({ children }: LayoutProps<"/">) {
     <>
       {/* flex-1 fills the body's column, which holds the tab bar at the bottom of a short screen. */}
       <main className="flex flex-1 flex-col px-4 pt-7 pb-4">{children}</main>
-      <TabBar />
+      <TabBar tool="prep" />
     </>
   );
 }

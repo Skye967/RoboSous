@@ -6,9 +6,19 @@ inline (planned) marks the rest of its bullet or paragraph.
 
 ## Today
 
-A Next.js 16 App Router app: `app/layout.tsx` loads the fonts and sets the viewport. The
-phone screens Today (`/`), Prep, Count and Sales sit in the `app/(tabs)` route group,
-whose layout adds the bottom tab bar (`components/tab-bar.tsx`). Today shows tonight's
+A Next.js 16 App Router app with two tools: prep, which forecasts tonight's covers and
+what to prep, and order, which turns the nightly inventory count into an order list.
+`app/layout.tsx` loads the fonts and sets the viewport. Each tool has its own folder
+and layout, and each layout renders `TabBar` from `components/tab-bar.tsx`, which
+picks the tool's tabs by its `tool` prop.
+
+The order tool lives in `app/order`: Today (`/order`), Count (`/order/count`), Order
+(`/order/list`) and Guide (`/order/guide`), placeholder titles so far. The switcher at
+the top of order Today (`app/order/tool-switcher.tsx`) opens a sheet linking to both
+tools. (planned) Prep Today gets the same switcher.
+
+The prep tool's phone screens Today (`/`), Prep, Count and Sales sit in the
+`app/(tabs)` route group, whose layout adds the prep tab bar. Today shows tonight's
 covers, weather and morning checklist, and links to Adjust (`/adjust`, in the same
 group, with Today lit in the tab bar), where the chef edits tonight's bookings,
 walk-ins and weather and saves them with the `saveTonight` Server Action beside it.
@@ -33,18 +43,22 @@ schema is `db/schema.ts`, drizzle-kit generates migrations from it into `drizzle
 `db/seed.ts`, which loads the demo bistro, connect through `db/direct.ts`, on the
 unpooled URL. All ten tables are in `db/schema.ts`, and their migrations in `drizzle/`.
 The app connects through `db/index.ts`, on Neon's pooled `DATABASE_URL`, and imports
-`server-only`. `lib/tonight.ts` reads tonight for Today, Adjust and Count;
-`app/(tabs)/error.tsx` stands in for a tab's screen that fails to load. The
+`server-only`. `lib/tonight.ts` reads tonight for prep Today, Adjust and Count;
+`app/(tabs)/error.tsx` stands in for a prep tab's screen that fails to load. The
 restaurant's time zone is `TIME_ZONE` in `lib/time-zone.ts`: it sets tonight's date
-(`tonightsDate` in `lib/tonight.ts`) for Today, Adjust and Count, and the date
-`saveTonight` and `saveCount` check against, and the seed uses it. The covers forecast and the prep
-calculation are plain functions in `lib/covers.ts` and `lib/prep.ts`, each tested beside
-it. `lib/weather.ts` fetches a night's weather from Open-Meteo, also tested beside it
-with the network stubbed.
+(`tonightsDate` in `lib/tonight.ts`) for prep Today, Adjust and Count, and the date
+`saveTonight` and `saveCount` check against, and the seed uses it. The covers forecast
+and the prep calculation are plain functions in `lib/covers.ts` and `lib/prep.ts`,
+each tested beside it. `lib/weather.ts` fetches a night's weather from Open-Meteo,
+also tested beside it with the network stubbed.
 
 ## Shape of the app
 
-(planned) One Next.js app serves three things: phone screens for the daily routine
+One Next.js app holds two tools, prep and order. They share one design and the rules
+below for reading and saving data; (planned) the order tool's data joins prep's in the
+one database.
+
+(planned) The prep tool serves three things: phone screens for the daily routine
 (Today, Adjust, Count, Prep, Sales), tablet screens for Setup, and a printable prep
 sheet, with data flowing like this:
 
@@ -54,10 +68,16 @@ Weather ─┼─▶ Postgres (Neon) ──▶├─ Count            (on-hand b
 Chef     ┘     via Drizzle      └─ Prep / Print     (batches to make)
 ```
 
-- **Forecast logic is plain functions** with no I/O: plain data in, plain data out
-  (`lib/covers.ts` and `lib/prep.ts`, tested beside them). Today calls
-  `lib/covers.ts`, and so do Adjust's form, for its live totals, and its Server
-  Action; (planned) the prep list calls the rest.
+(planned) The order tool's phone screens (Today, Count, Order, Guide) turn a photo of
+the paper inventory count into an order list grouped by vendor.
+
+Rules both tools follow:
+
+- **Logic is plain functions** with no I/O: plain data in, plain data out, each
+  tested beside it. Prep's forecast is `lib/covers.ts` and `lib/prep.ts`: prep Today
+  calls `lib/covers.ts`, and so do Adjust's form, for its live totals, and its Server
+  Action; (planned) the prep list calls the rest, and the order math is built the
+  same way.
 - **Reads happen in Server Components and never write.** A read that needs the clock
   or the database calls `io()` first and sits inside `<Suspense>`, so the build
   prerenders only the shell around it. A `"use cache"` function is the exception: it
@@ -181,14 +201,14 @@ for past nights (`actualWeather`), in °F and the zip's local time.
   archive's most recent days are model analysis that Open-Meteo may revise.
 - (planned) Setup saves the zip in plain 5-digit form and stores the geocoder's
   coordinates and time zone on `restaurant`; the weather functions then take those
-  instead of the zip, and Today reads its time zone from there rather than
+  instead of the zip, and prep Today reads its time zone from there rather than
   `TIME_ZONE`.
-- **Today saves nothing, and tonight's saved `service_forecast` wins.** Each value Today
-  and Adjust show is the chef's when set, then the saved app value; the app's live
-  numbers fill only what isn't saved yet: `walkInAverage` over the nights before
-  tonight, and `tonightsWeather` for tonight. Today shows saved `covers` as saved;
-  Adjust works covers out from what is on screen. On Today (`forecastTonight` in
-  `lib/tonight.ts`) a fetched condition is used only while `covers` is unsaved,
+- **Prep Today saves nothing, and tonight's saved `service_forecast` wins.** Each
+  value Today and Adjust show is the chef's when set, then the saved app value; the
+  app's live numbers fill only what isn't saved yet: `walkInAverage` over the nights
+  before tonight, and `tonightsWeather` for tonight. Today shows saved `covers` as
+  saved; Adjust works covers out from what is on screen. On Today (`forecastTonight`
+  in `lib/tonight.ts`) a fetched condition is used only while `covers` is unsaved,
   because it changes the walk-ins, so saved covers keep the condition they were worked
   out with even if the forecast has since changed. Adjust (`appWeather`) shows and
   saves a fetched condition even once `covers` is saved, because its save works

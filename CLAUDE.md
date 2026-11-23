@@ -7,16 +7,19 @@ Guidance for Claude Code working in this repo.
 RoboSous, a phone-first prep-forecasting app for restaurant kitchens. Each morning it
 tells the sous chef how many covers to expect tonight and what to prep, from
 reservations, past sales, weather and what's already on hand. The MVP is a demo a
-working chef would recognise as real. How the pieces fit is in
+working chef would recognise as real. A second tool, RoboSous Order at `/order`, turns
+the nightly inventory count into an order list. How the pieces fit is in
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Planning and process live **outside** the repo, in the parent directory:
 
-| File              | What                                                        |
-| ----------------- | ----------------------------------------------------------- |
-| `../DEVOPS.md`    | The work process, end to end. **Follow it for every task.** |
-| `../TASKS.md`     | Build plan: task order, branch names, done-when lines       |
-| `../DECISIONS.md` | Why the project is built this way                           |
+| File                | What                                                        |
+| ------------------- | ----------------------------------------------------------- |
+| `../DEVOPS.md`      | The work process, end to end. **Follow it for every task.** |
+| `../TASKS.md`       | Build plan: task order, branch names, done-when lines       |
+| `../DECISIONS.md`   | Why the project is built this way                           |
+| `../ORDER_TASKS.md` | The order tool's build plan                                 |
+| `../ORDER_PLAN.md`  | The order tool's rules, design and data model               |
 
 Claude builds; Skye reviews. Ask before every commit and again before every push.
 
