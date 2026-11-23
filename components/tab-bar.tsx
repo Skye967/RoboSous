@@ -3,24 +3,54 @@
 import Link from "next/link";
 import { useSelectedLayoutSegment } from "next/navigation";
 import {
+  BookIcon,
   CalendarIcon,
   ChartColumnIcon,
   ClipboardListIcon,
   ListChecksIcon,
+  ShoppingCartIcon,
 } from "lucide-react";
 import { cn } from "cn";
 
-const tabs = [
-  { href: "/", label: "Today", icon: CalendarIcon },
-  { href: "/prep", label: "Prep", icon: ListChecksIcon },
-  { href: "/count", label: "Count", icon: ClipboardListIcon },
-  { href: "/sales", label: "Sales", icon: ChartColumnIcon },
-] as const;
+// Each tab's segment is what useSelectedLayoutSegment() returns on its screen:
+// null on the layout's own page, else the first segment below the layout.
+// Both lists live here because a Server Component layout can't pass the icon
+// components to this one as props.
+const TABS = {
+  prep: [
+    { segment: null, href: "/", label: "Today", icon: CalendarIcon },
+    { segment: "prep", href: "/prep", label: "Prep", icon: ListChecksIcon },
+    {
+      segment: "count",
+      href: "/count",
+      label: "Count",
+      icon: ClipboardListIcon,
+    },
+    { segment: "sales", href: "/sales", label: "Sales", icon: ChartColumnIcon },
+  ],
+  order: [
+    { segment: null, href: "/order", label: "Today", icon: CalendarIcon },
+    {
+      segment: "count",
+      href: "/order/count",
+      label: "Count",
+      icon: ClipboardListIcon,
+    },
+    {
+      segment: "list",
+      href: "/order/list",
+      label: "Order",
+      icon: ShoppingCartIcon,
+    },
+    { segment: "guide", href: "/order/guide", label: "Guide", icon: BookIcon },
+  ],
+} as const;
 
-// Rendered from app/(tabs)/layout.tsx, so the segment is the one below that layout.
-// CountForm's sticky footer sits just above this bar, offset by its height
-// (pt-2, the min-h-14 links and its pb); change them together.
-export function TabBar() {
+// Rendered from app/(tabs)/layout.tsx and app/order/layout.tsx, so the segment
+// is the one below the tool's layout. CountForm's sticky footer sits just above
+// this bar, offset by its height (pt-2, the min-h-14 links and its pb); change
+// them together.
+export function TabBar({ tool }: { tool: keyof typeof TABS }) {
   const selected = useSelectedLayoutSegment();
 
   return (
@@ -28,11 +58,11 @@ export function TabBar() {
       aria-label="Main"
       className="sticky bottom-0 flex bg-card px-2 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px] shadow-foreground/10"
     >
-      {tabs.map(({ href, label, icon: Icon }) => {
-        const current = href === `/${selected ?? ""}`;
-        // Adjust is reached from Today and returns to it, so Today stays lit
-        // there and is the current item, but only the exact page is "page".
-        const active = current || (href === "/" && selected === "adjust");
+      {TABS[tool].map(({ segment, href, label, icon: Icon }) => {
+        const current = segment === selected;
+        // Adjust is reached from prep Today and returns to it, so Today stays
+        // lit there and is the current item, but only the exact page is "page".
+        const active = current || (segment === null && selected === "adjust");
         return (
           <Link
             key={href}

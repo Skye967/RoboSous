@@ -2,8 +2,9 @@ import { CheckIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { cn } from "cn";
 import type { containerEnum } from "@/db/schema";
 
-// Classes, labels and pieces shared by the Today, Adjust, Count and Prep
-// screens.
+// Classes, labels and pieces shared by the prep Today, Adjust, Count and Prep
+// screens. The order tool's switcher (app/order/tool-switcher.tsx) uses
+// `overline` and `caption` too, so a change to either shows in its sheet.
 
 export const card = "flex flex-col rounded-2xl border bg-card p-5 shadow-sm";
 // A card holding one thing to edit, as on Adjust and Count.
