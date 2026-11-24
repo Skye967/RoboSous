@@ -70,10 +70,10 @@ export const restaurant = pgTable(
   (t) => [check("restaurant_seats", sql`${t.seats} >= 0`)],
 );
 
-// A POS name that is not empty and has no whitespace at either end. Postgres
-// `\s` misses some characters JavaScript's trim() strips, such as a no-break
-// space, so this is looser than the app's trim.
-const trimmed = (posName: AnyPgColumn) => sql`${posName} ~ '^\\S(.*\\S)?$'`;
+// A value that is not empty and has no whitespace at either end. Postgres `\s`
+// misses some characters JavaScript's trim() strips, such as a no-break space,
+// so this is looser than the app's trim.
+const trimmed = (column: AnyPgColumn) => sql`${column} ~ '^\\S(.*\\S)?$'`;
 
 export const dish = pgTable(
   "dish",
@@ -373,5 +373,200 @@ export const dishSale = pgTable(
     unique().on(t.serviceRecordId, t.posName),
     check("dish_sale_pos_name_trimmed", trimmed(t.posName)),
     check("dish_sale_qty", sql`${t.qty} >= 0`),
+  ],
+);
+
+// The order tool's tables. A guide item's vendor belongs to the guide item's
+// restaurant, and a line's guide item to its count's restaurant; the database
+// doesn't enforce either. Count lines copy the item's name and unit, and order
+// lines also its vendor's name and par, so a past day keeps them after the item
+// is edited or deleted. A day not yet locked must follow the fields edited on
+// its items and their vendors.
+
+export const vendor = pgTable(
+  "vendor",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    restaurantId: integer("restaurant_id")
+      .notNull()
+      .references(() => restaurant.id),
+    name: text().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("vendor_name").on(t.restaurantId, sql`lower(${t.name})`),
+    check("vendor_name_trimmed", trimmed(t.name)),
+  ],
+);
+
+// Names here, on vendor and on the lines follow dish.pos_name's rule: trimmed
+// before saving, and matched on lower(name) on both sides, the unique indexes'
+// expression. par is in the item's unit. 0 means order none, since par − count
+// is never above 0; null means no par, and the chef sets the item's amount on
+// the order list. The upper bound keeps ceil(par − count) within amount_app's
+// integer; order_line's par check repeats it.
+export const guideItem = pgTable(
+  "guide_item",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    restaurantId: integer("restaurant_id")
+      .notNull()
+      .references(() => restaurant.id),
+    vendorId: integer("vendor_id")
+      .notNull()
+      .references(() => vendor.id),
+    name: text().notNull(),
+    unit: text().notNull(),
+    par: numeric({ mode: "number" }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("guide_item_name").on(t.restaurantId, sql`lower(${t.name})`),
+    check("guide_item_name_trimmed", trimmed(t.name)),
+    check("guide_item_unit_trimmed", trimmed(t.unit)),
+    check("guide_item_par", sql`${t.par} >= 0 and ${t.par} < 1000000`),
+  ],
+);
+
+export const countStatusEnum = pgEnum("count_status", ["draft", "submitted"]);
+
+// business_date is the business day, which ends at 4am in the restaurant's
+// TIME_ZONE (lib/time-zone.ts); businessDate in lib/business-date.ts works it
+// out. Server Actions must refuse writes to a day whose business date has
+// passed (isLocked); nothing stores that it is locked. status must become
+// submitted once the chef has reviewed the count and the order list is built;
+// it is not the lock. photos holds the count sheet's photo URLs, in page order.
+export const inventoryCount = pgTable(
+  "inventory_count",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    restaurantId: integer("restaurant_id")
+      .notNull()
+      .references(() => restaurant.id),
+    businessDate: date("business_date").notNull(),
+    status: countStatusEnum().notNull().default("draft"),
+    photos: jsonb().$type<string[]>().notNull().default([]),
+    ...timestamps,
+  },
+  (t) => [
+    unique().on(t.restaurantId, t.businessDate),
+    // A jsonb 'null' or object would pass NOT NULL.
+    check("inventory_count_photos", sql`jsonb_typeof(${t.photos}) = 'array'`),
+  ],
+);
+
+// An item with no row was not counted; a blank line on the sheet must not
+// become a row. A line for an item already on the count, from another page or
+// picked at review, matched by guide_item_id or by lower(name), must be summed
+// into that line. position is the line's place in the sheet's order, and
+// section the heading it was under; section, like names, must be trimmed, and
+// a blank one saved as null. added_by_chef marks a line the chef added at
+// review rather than one read from the sheet.
+//
+// On both line tables, guide_item_id leads its unique key so deleting a guide
+// item finds its lines by index; the name index serves the cascade from
+// inventory_count.
+export const countLine = pgTable(
+  "count_line",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    inventoryCountId: integer("inventory_count_id")
+      .notNull()
+      .references(() => inventoryCount.id, { onDelete: "cascade" }),
+    guideItemId: integer("guide_item_id").references(() => guideItem.id, {
+      onDelete: "set null",
+    }),
+    name: text().notNull(),
+    unit: text().notNull(),
+    quantity: numeric({ mode: "number" }).notNull(),
+    section: text(),
+    position: integer().notNull(),
+    addedByChef: boolean("added_by_chef").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("count_line_name").on(
+      t.inventoryCountId,
+      sql`lower(${t.name})`,
+    ),
+    unique().on(t.guideItemId, t.inventoryCountId),
+    check("count_line_name_trimmed", trimmed(t.name)),
+    check("count_line_unit_trimmed", trimmed(t.unit)),
+    check("count_line_section_trimmed", trimmed(t.section)),
+    check(
+      "count_line_quantity",
+      sql`${t.quantity} >= 0 and ${t.quantity} < 'Infinity'`,
+    ),
+  ],
+);
+
+// An order line pairs with its count line on lower(name). When a count line's
+// name or guide item changes, its order line must follow (name, guide item,
+// unit, vendor name and par) in the same write. A day has one order line per
+// item: a write that would add or rename a line onto an item or name the day
+// already has must merge the two, keeping the existing line's chef values.
+// added_by_chef marks a line the chef added by hand, for an item that wasn't
+// counted or a one-off; rebuilding the order list must keep these and update
+// lines in place, so their chef values survive. A one-off, an item not in the
+// guide, has no guide_item_id and needs a unit and a vendor from the chef; so
+// does a line after its guide item is deleted, which keeps its copied fields.
+//
+// amount_app is null when the app has no amount: the item has no par or wasn't
+// counted. A null amount_chef means not overridden, as on service_forecast;
+// "Reset to app" must set amount_chef and count_at_edit back to null.
+// count_at_edit is the item's count when the chef last set amount_chef, and
+// null when the item wasn't counted.
+//
+// vendor_name is the guide's vendor, or a one-off's, and follows guide edits.
+// vendor_name_chef is the chef's Change vendor for that day and wins; changing
+// back to vendor_name must save it as null, and Reset to app leaves it. The
+// line is grouped under lower(coalesce(vendor_name_chef, vendor_name)). A
+// vendor rename must update both columns on a day not yet locked where they
+// equal the old name, ignoring case.
+export const orderLine = pgTable(
+  "order_line",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    inventoryCountId: integer("inventory_count_id")
+      .notNull()
+      .references(() => inventoryCount.id, { onDelete: "cascade" }),
+    guideItemId: integer("guide_item_id").references(() => guideItem.id, {
+      onDelete: "set null",
+    }),
+    name: text().notNull(),
+    unit: text().notNull(),
+    vendorName: text("vendor_name").notNull(),
+    vendorNameChef: text("vendor_name_chef"),
+    par: numeric({ mode: "number" }),
+    amountApp: integer("amount_app"),
+    amountChef: integer("amount_chef"),
+    countAtEdit: numeric("count_at_edit", { mode: "number" }),
+    addedByChef: boolean("added_by_chef").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("order_line_name").on(
+      t.inventoryCountId,
+      sql`lower(${t.name})`,
+    ),
+    unique().on(t.guideItemId, t.inventoryCountId),
+    check("order_line_name_trimmed", trimmed(t.name)),
+    check("order_line_unit_trimmed", trimmed(t.unit)),
+    check("order_line_vendor_name_trimmed", trimmed(t.vendorName)),
+    check("order_line_vendor_name_chef_trimmed", trimmed(t.vendorNameChef)),
+    check(
+      "order_line_amounts",
+      sql`${t.par} >= 0 and ${t.par} < 1000000
+        and ${t.amountApp} >= 0 and ${t.amountChef} >= 0
+        and ${t.countAtEdit} >= 0 and ${t.countAtEdit} < 'Infinity'`,
+    ),
+    check(
+      "order_line_chef_edit",
+      sql`${t.countAtEdit} is null or ${t.amountChef} is not null`,
+    ),
+    check(
+      "order_line_amount_app",
+      sql`${t.par} is not null or ${t.amountApp} is null`,
+    ),
   ],
 );
