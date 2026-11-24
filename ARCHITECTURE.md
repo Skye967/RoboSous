@@ -78,7 +78,8 @@ restaurant's time zone is `TIME_ZONE` in `lib/time-zone.ts`: it sets tonight's d
 (`tonightsDate` in `lib/tonight.ts`) for prep Today, Adjust, Count and Prep, and the
 date `saveTonight`, `saveCount`, `buildPrepList` and `savePrepItem` check against,
 and the seed uses it. The covers forecast and the prep calculation are plain
-functions in `lib/covers.ts` and `lib/prep.ts`, each tested beside it.
+functions in `lib/covers.ts` and `lib/prep.ts`, and the order tool's business date
+and lock in `lib/business-date.ts`, each tested beside it.
 `lib/weather.ts` fetches a night's weather from Open-Meteo, also tested beside it
 with the network stubbed.
 
@@ -225,10 +226,12 @@ Invariants the code relies on:
   merges the two, keeping the existing line's chef values. Rebuilding the order list
   updates lines in place and keeps the ones the chef added (`added_by_chef`).
 - **One `inventory_count` per restaurant per business date**, and the day's count and
-  order lines hang off it. (planned) The business day ends at 4am in the restaurant's
-  `TIME_ZONE`, so between midnight and 4am it is still the day before, unlike prep's
-  tonight. A day is read-only once its business date has passed, worked out rather
-  than stored, and Server Actions refuse writes to it.
+  order lines hang off it. The business day ends at 4am restaurant time, so between
+  midnight and 4am it is still the day before, unlike prep's tonight. `businessDate`
+  in `lib/business-date.ts` works it out in a given time zone, and `isLocked` whether
+  a day's business date has passed, so the lock is worked out rather than stored.
+  (planned) The order tool passes them `TIME_ZONE`, and Server Actions refuse writes
+  to a locked day.
 
 ## Forecast rules
 
