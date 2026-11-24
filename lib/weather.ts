@@ -7,6 +7,8 @@ type WeatherCondition = (typeof weatherConditionEnum.enumValues)[number];
 export type Weather = { temp: number; condition: WeatherCondition };
 
 // Dinner service in the restaurant's local hours, both ends included.
+// app/(tabs)/page.tsx's weather heading and app/setup/restaurant/restaurant-form.tsx's Dinner chip
+// show these as 5–9pm.
 const DINNER_START = 17;
 const DINNER_END = 21;
 
