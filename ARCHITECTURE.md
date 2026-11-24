@@ -99,10 +99,10 @@ date `saveTonight`, `saveCount`, `buildPrepList` and `savePrepItem` check agains
 and the seed uses it. The covers forecast and the prep calculation are plain
 functions in `lib/covers.ts` and `lib/prep.ts`, the sales import in `lib/sales.ts`,
 the forecast accuracy in `lib/accuracy.ts`, the order tool's business date and
-lock in `lib/business-date.ts`, and its order amounts in `lib/order.ts`, each tested
-beside it. The seed's order history ends the business day before `businessDate`'s.
-`lib/weather.ts` fetches a night's weather from Open-Meteo, also tested beside it
-with the network stubbed.
+lock in `lib/business-date.ts`, its order amounts in `lib/order.ts`, and its sheet
+and guide merging in `lib/order-merge.ts`, each tested beside it. The seed's order
+history ends the business day before `businessDate`'s. `lib/weather.ts` fetches a
+night's weather from Open-Meteo, also tested beside it with the network stubbed.
 
 ## Shape of the app
 
@@ -140,7 +140,12 @@ Rules both tools follow:
   The order math is `lib/order.ts`: `orderAmount` is the app's amount for one item,
   `buildOrderList` builds a new list from a submitted count, and `recalcOrderList`
   recalculates the saved lines after the count is edited. The seed uses `orderAmount`;
-  (planned) the order screens' Server Actions call all three.
+  (planned) the order screens' Server Actions call all three. Merging the sheet's
+  lines and the imported guide is `lib/order-merge.ts`: `mergePages` turns the
+  sheet's pages into one line per item, `matchCountRows` pairs them with guide items
+  by name, and `mergeOrderGuide` sorts an imported guide into new, updated and
+  unchanged items; (planned) Count's reading and review and the Guide import call
+  them.
 - **Reads happen in Server Components and never write.** A read that needs the clock
   or the database calls `io()` first and sits inside `<Suspense>`, so the build
   prerenders only the shell around it. A `"use cache"` function is the exception: it
@@ -254,8 +259,10 @@ Invariants the code relies on:
 - **Order names are unique ignoring case**: vendors and guide items per restaurant,
   count and order lines per count, and a guide item has at most one line of each kind
   per count. Checks reject a name, unit, vendor name or section that is empty or has
-  whitespace at either end. (planned) The guide import and the sheet reading trim
-  names and match them ignoring case, and save a blank section as null.
+  whitespace at either end. `lib/order-merge.ts` trims the sheet's and the guide
+  import's names, units and vendor names, turns a blank section into null, and
+  matches names ignoring case; (planned) the guide import and the sheet reading save
+  what it returns.
 - **(planned) Every count line has a guide item** until that item is deleted: review
   fixes a sheet name not in the guide to the right item, adds it to the guide, or
   removes it. The order list's Add item can also add a one-off for that day with no

@@ -8,7 +8,7 @@ export function orderAmount(par: number | null, count: number): number | null {
   return Math.max(0, Math.ceil(short));
 }
 
-type GuideItem = {
+export type GuideItem = {
   id: number;
   name: string;
   unit: string;
