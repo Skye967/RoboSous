@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { businessDate } from "../lib/business-date";
 import { SHOW_RATE, savedCovers, walkInAverage } from "../lib/covers";
+import { orderAmount } from "../lib/order";
 import type { Report } from "../lib/sales";
 import { TIME_ZONE, today } from "../lib/time-zone";
 import { db } from "./direct";
@@ -605,9 +606,9 @@ async function seedOrders(tx: Tx, restaurantId: number) {
     })),
   );
 
-  // Every counted item gets a line, an item at par too with an amount of 0.
-  // On a no-par line counted under 3 the chef has set an amount, saved with
-  // the count it was set against; the rest are blank.
+  // Every counted item gets a line, an item at or above par too with an
+  // amount of 0. On a no-par line counted under 3 the chef has set an amount,
+  // saved with the count it was set against; the rest are blank.
   await tx.insert(orderLine).values(
     lines.map((l) => {
       const { par } = l.item;
@@ -616,8 +617,7 @@ async function seedOrders(tx: Tx, restaurantId: number) {
         ...l.shared,
         vendorName: l.item.vendor,
         par,
-        amountApp:
-          par === null ? null : Math.max(0, Math.ceil(par - l.quantity)),
+        amountApp: orderAmount(par, l.quantity),
         amountChef: chefSet ? 2 : null,
         countAtEdit: chefSet ? l.quantity : null,
       };

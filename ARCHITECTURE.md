@@ -98,9 +98,9 @@ restaurant's time zone is `TIME_ZONE` in `lib/time-zone.ts`: it sets tonight's d
 date `saveTonight`, `saveCount`, `buildPrepList` and `savePrepItem` check against,
 and the seed uses it. The covers forecast and the prep calculation are plain
 functions in `lib/covers.ts` and `lib/prep.ts`, the sales import in `lib/sales.ts`,
-the forecast accuracy in `lib/accuracy.ts`, and the order tool's business date
-and lock in `lib/business-date.ts`, each tested beside it. The seed's order history
-ends the business day before `businessDate`'s.
+the forecast accuracy in `lib/accuracy.ts`, the order tool's business date and
+lock in `lib/business-date.ts`, and its order amounts in `lib/order.ts`, each tested
+beside it. The seed's order history ends the business day before `businessDate`'s.
 `lib/weather.ts` fetches a night's weather from Open-Meteo, also tested beside it
 with the network stubbed.
 
@@ -137,7 +137,10 @@ Rules both tools follow:
   tested beside it. Prep's forecast is `lib/covers.ts` and `lib/prep.ts`: prep Today
   calls `lib/covers.ts`, and so do Adjust's form, for its live totals, and its Server
   Action; `buildPrepList` calls the rest, and the prep list `batchesToMake`.
-  (planned) The order math is built the same way.
+  The order math is `lib/order.ts`: `orderAmount` is the app's amount for one item,
+  `buildOrderList` builds a new list from a submitted count, and `recalcOrderList`
+  recalculates the saved lines after the count is edited. The seed uses `orderAmount`;
+  (planned) the order screens' Server Actions call all three.
 - **Reads happen in Server Components and never write.** A read that needs the clock
   or the database calls `io()` first and sits inside `<Suspense>`, so the build
   prerenders only the shell around it. A `"use cache"` function is the exception: it
