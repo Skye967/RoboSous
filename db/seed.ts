@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { SHOW_RATE, savedCovers, walkInAverage } from "../lib/covers";
 import type { Report } from "../lib/sales";
 import { TIME_ZONE, today } from "../lib/time-zone";
 import { db } from "./direct";
@@ -8,6 +9,7 @@ import {
   dishSale,
   recipe,
   restaurant,
+  serviceForecast,
   serviceRecord,
   weatherConditionEnum,
 } from "./schema";
@@ -212,6 +214,27 @@ const nights = Array.from({ length: NIGHTS }, (_, i) => {
   };
 });
 
+// What the app would have saved each morning, from the nights before it, as
+// Adjust saves it: booked from the reservations at about SHOW_RATE, the
+// forecast weather as the night's, nothing overridden. The first night has
+// no walk-in history, so no covers forecast, and gets no row.
+const forecasts = nights.slice(1).map((n, i) => {
+  const values = {
+    booked: Math.round((n.reservations / SHOW_RATE) * between(0.97, 1.03)),
+    walkInsApp: walkInAverage(nights.slice(0, i + 1)),
+    walkInsChef: null,
+    tempApp: n.temp,
+    tempChef: null,
+    conditionApp: n.condition,
+    conditionChef: null,
+  };
+  return {
+    date: n.date,
+    ...values,
+    covers: savedCovers(values),
+  };
+});
+
 const SEED_LOCK = 8_051_402;
 
 // Skips rather than resets when a restaurant exists: the database is shared
@@ -294,6 +317,10 @@ const seeded = await db.transaction(async (tx) => {
         .returning({ id: serviceRecord.id, date: serviceRecord.date })
     ).map((r) => [r.date, r.id]),
   );
+
+  await tx
+    .insert(serviceForecast)
+    .values(forecasts.map((f) => ({ restaurantId, ...f })));
 
   await tx.insert(dishSale).values(
     nights.flatMap((n) =>

@@ -28,6 +28,8 @@ import {
   overline,
   quarters,
   resetButton,
+  sageChip,
+  smallCaption,
   stickyFooter,
   withError,
 } from "../shared";
@@ -110,9 +112,7 @@ export function PrepList({
           <span className={cn(chip, "bg-muted text-muted-foreground")}>
             {toPrep} to prep
           </span>
-          <span className={cn(chip, "bg-sage-tint text-sage-text")}>
-            {done} done
-          </span>
+          <span className={sageChip}>{done} done</span>
           <span className={editedChip}>{changed} changed by chef</span>
         </div>
 
@@ -224,9 +224,7 @@ function PrepLine({
             )}
           </div>
           <p className={caption}>{onHand(line)}</p>
-          <p className="text-[13px] leading-[18px] font-medium text-muted-foreground tabular-nums">
-            {duration(line.prepMinutes)}
-          </p>
+          <p className={smallCaption}>{duration(line.prepMinutes)}</p>
           {line.note && (
             <p className="mt-1 self-start rounded-lg bg-special-tint px-2 py-1 text-[15px] leading-5 font-semibold">
               Note: {line.note}
@@ -252,7 +250,7 @@ function PrepLine({
             {inContainer(batches * line.containersPerBatch, line.container)}
           </span>
           {isEdited && (
-            <span className="text-[13px] leading-[18px] font-medium text-muted-foreground tabular-nums">
+            <span className={smallCaption}>
               App: {quarters(line.batchesApp)}
             </span>
           )}

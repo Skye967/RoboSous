@@ -13,11 +13,18 @@ export const overline =
   "text-[13px] leading-4 font-semibold tracking-[.08em] text-muted-foreground uppercase";
 export const caption =
   "text-[15px] leading-5 font-medium text-muted-foreground tabular-nums";
+export const smallCaption = cn(caption, "text-[13px] leading-[18px]");
 // A small rounded label, given its colors where used, as Prep's states and
 // Sales' Edited.
 export const chip = cn(caption, "rounded-full px-3 py-1");
 // A chip marking a number the chef changed, as on Prep and Sales.
 export const editedChip = cn(chip, "bg-primary-tint text-primary-text-strong");
+// A chip marking a result, as Prep's done count and Sales' night accuracy.
+export const sageChip = cn(chip, "bg-sage-tint text-sage-text");
+// A radio drawn as a tile, its input sr-only inside the label, as Adjust's
+// conditions and Sales' accuracy ranges.
+export const choice =
+  "flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-[1.5px] bg-card text-[15px] font-semibold has-checked:border-2 has-checked:border-primary has-checked:bg-primary-tint has-checked:text-primary-text-strong has-focus-visible:ring-3 has-focus-visible:ring-ring/50";
 // A failed save's message, read out when it appears through role="alert".
 export const errorText = cn(caption, "text-primary-text-strong");
 // The app's number beside a chef's edit, and the control that goes back to

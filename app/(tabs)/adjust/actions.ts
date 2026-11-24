@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { serviceForecast, weatherConditionEnum } from "@/db/schema";
-import { forecastCovers } from "@/lib/covers";
+import { savedCovers } from "@/lib/covers";
 import { getTonight } from "@/lib/tonight";
 
 // Counts stay within service_forecast_counts and well inside Postgres's
@@ -62,7 +62,7 @@ export async function saveTonight(
     };
     const row = {
       ...values,
-      covers: forecastCovers({ ...values, covers: null }).covers?.value ?? null,
+      covers: savedCovers(values),
     };
 
     await db

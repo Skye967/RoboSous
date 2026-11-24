@@ -6,6 +6,7 @@ import { z } from "zod";
 import { cn } from "cn";
 import { db } from "@/db";
 import { dish, dishSale, serviceForecast, serviceRecord } from "@/db/schema";
+import { accuracyRanges } from "@/lib/accuracy";
 import { readReport, soldByName } from "@/lib/sales";
 import { TIME_ZONE } from "@/lib/time-zone";
 import { demoRestaurant, tonightsDate } from "@/lib/tonight";
@@ -19,7 +20,7 @@ export default function Sales({ searchParams }: PageProps<"/sales">) {
         fallback={
           <>
             <Header title="Sales" />
-            <Placeholder cards={["h-20", "h-56", "h-96"]} />
+            <Placeholder cards={["h-20", "h-56", "h-64", "h-96"]} />
           </>
         }
       >
@@ -49,9 +50,23 @@ async function Night({
     );
   }
 
+  // Every recorded night, with its forecast covers where one was saved, for
+  // the night picker and the accuracy chart.
   const nights = await db
-    .select({ date: serviceRecord.date })
+    .select({
+      date: serviceRecord.date,
+      actual: serviceRecord.covers,
+      forecast: serviceForecast.covers,
+    })
     .from(serviceRecord)
+    .leftJoin(
+      serviceForecast,
+      and(
+        eq(serviceForecast.restaurantId, serviceRecord.restaurantId),
+        eq(serviceForecast.date, serviceRecord.date),
+        eq(serviceForecast.service, serviceRecord.service),
+      ),
+    )
     .where(
       and(
         eq(serviceRecord.restaurantId, place.id),
@@ -81,21 +96,11 @@ async function Night({
       .select({
         id: serviceRecord.id,
         serviceReport: serviceRecord.serviceReport,
-        covers: serviceRecord.covers,
         reservations: serviceRecord.reservations,
         temp: serviceRecord.temp,
         condition: serviceRecord.condition,
-        forecastCovers: serviceForecast.covers,
       })
       .from(serviceRecord)
-      .leftJoin(
-        serviceForecast,
-        and(
-          eq(serviceForecast.restaurantId, serviceRecord.restaurantId),
-          eq(serviceForecast.date, serviceRecord.date),
-          eq(serviceForecast.service, serviceRecord.service),
-        ),
-      )
       .where(
         and(
           eq(serviceRecord.restaurantId, place.id),
@@ -124,7 +129,13 @@ async function Night({
       .orderBy(asc(dishSale.id)),
   ]);
 
-  const { serviceReport, ...night } = record;
+  const { serviceReport, ...recorded } = record;
+  const shown = nights[at];
+  const night = {
+    ...recorded,
+    covers: shown.actual,
+    forecastCovers: shown.forecast,
+  };
   const pos = readReport(serviceReport);
   const sold = soldByName(pos);
   const yesterday = new Date(`${tonight}T00:00:00Z`);
@@ -171,6 +182,7 @@ async function Night({
           ...l,
           posQty: sold.get(l.posName.toLowerCase()) ?? null,
         }))}
+        accuracy={accuracyRanges(nights.slice(0, at + 1))}
       />
     </>
   );
