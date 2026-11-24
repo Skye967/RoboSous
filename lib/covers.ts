@@ -101,3 +101,11 @@ export function forecastCovers(night: {
 
   return { reserved, appWalkIns, walkIns, covers };
 }
+
+// The covers saved with a forecast: worked out from its other columns, or
+// null while they can't give one.
+export function savedCovers(
+  night: Omit<Parameters<typeof forecastCovers>[0], "covers">,
+): number | null {
+  return forecastCovers({ ...night, covers: null }).covers?.value ?? null;
+}

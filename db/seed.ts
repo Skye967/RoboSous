@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { businessDate } from "../lib/business-date";
+import { SHOW_RATE, savedCovers, walkInAverage } from "../lib/covers";
 import type { Report } from "../lib/sales";
 import { TIME_ZONE, today } from "../lib/time-zone";
 import { db } from "./direct";
@@ -13,6 +14,7 @@ import {
   orderLine,
   recipe,
   restaurant,
+  serviceForecast,
   serviceRecord,
   vendor,
   weatherConditionEnum,
@@ -368,6 +370,27 @@ const nights = daysBefore(today(TIME_ZONE), NIGHTS).map((date) => {
   };
 });
 
+// What the app would have saved each morning, from the nights before it, as
+// Adjust saves it: booked from the reservations at about SHOW_RATE, the
+// forecast weather as the night's, nothing overridden. The first night has
+// no walk-in history, so no covers forecast, and gets no row.
+const forecasts = nights.slice(1).map((n, i) => {
+  const values = {
+    booked: Math.round((n.reservations / SHOW_RATE) * between(0.97, 1.03)),
+    walkInsApp: walkInAverage(nights.slice(0, i + 1)),
+    walkInsChef: null,
+    tempApp: n.temp,
+    tempChef: null,
+    conditionApp: n.condition,
+    conditionChef: null,
+  };
+  return {
+    date: n.date,
+    ...values,
+    covers: savedCovers(values),
+  };
+});
+
 // The order history ends the business day before the one it runs in, leaving
 // that day open to count. Like the nights, the days are fixed when seeded and
 // age from then. The draws happen here, whether or not the transaction loads
@@ -498,6 +521,10 @@ async function seedBistro(tx: Tx) {
         .returning({ id: serviceRecord.id, date: serviceRecord.date })
     ).map((r) => [r.date, r.id]),
   );
+
+  await tx
+    .insert(serviceForecast)
+    .values(forecasts.map((f) => ({ restaurantId, ...f })));
 
   await tx.insert(dishSale).values(
     nights.flatMap((n) =>

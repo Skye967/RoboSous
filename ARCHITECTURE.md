@@ -73,7 +73,13 @@ by 10), walk-ins (which step covers) and each dish line's sold count save per ta
 with an error if the save fails, as on Count. A number that differs from the
 POS's shows Edited, the POS's number and "Reset to POS"; reservations the chef
 entered where the POS had none can be cleared back to none. A dish line whose POS
-name matched no dish shows the POS name, flagged as not matched.
+name matched no dish shows the POS name, flagged as not matched. Under the
+covers, Forecast accuracy compares each night's saved `service_forecast.covers`
+with its recorded covers, worked out by `accuracyRanges` in `lib/accuracy.ts`:
+the 7 nights, 6 weeks (from Monday) or 6 months up to the shown night that
+hold a night with both, each bar the mean of its nights, with the bar of the
+period holding the shown night drawn solid when it has one, and the shown
+night's own accuracy when it has both.
 The app installs to a phone home screen from `app/manifest.ts`, with no service worker.
 `app/icon.svg` is the browser icon; `scripts/icons.ts` renders it to the two PNGs in
 `public/` that the manifest lists, and to `app/apple-icon.png`, the iOS home-screen
@@ -92,8 +98,9 @@ restaurant's time zone is `TIME_ZONE` in `lib/time-zone.ts`: it sets tonight's d
 date `saveTonight`, `saveCount`, `buildPrepList` and `savePrepItem` check against,
 and the seed uses it. The covers forecast and the prep calculation are plain
 functions in `lib/covers.ts` and `lib/prep.ts`, the sales import in `lib/sales.ts`,
-and the order tool's business date and lock in `lib/business-date.ts`, each tested
-beside it. The seed's order history ends the business day before `businessDate`'s.
+the forecast accuracy in `lib/accuracy.ts`, and the order tool's business date
+and lock in `lib/business-date.ts`, each tested beside it. The seed's order history
+ends the business day before `businessDate`'s.
 `lib/weather.ts` fetches a night's weather from Open-Meteo, also tested beside it
 with the network stubbed.
 
@@ -334,7 +341,8 @@ for past nights (`actualWeather`), in °F and the zip's local time.
 - Adjust's `saveTonight` upserts tonight's `service_forecast` with `walk_ins_app` as
   `getTonight` gives it (saved, else `walkInAverage`), `temp_app` and
   `condition_app` as the page showed them unless one is already saved, and `covers`
-  from `forecastCovers` with `covers` passed as null. It refuses a page rendered for
+  from `savedCovers` in `lib/covers.ts` (the forecast as if no covers were saved),
+  which the seed also uses for the forecasts it saves. It refuses a page rendered for
   another date. A failed save, or a request that never reaches the server, leaves the
   form and its edits on screen with an error. After a save it revalidates `/`, `/prep` and `/sales`,
   so a Today, Prep or Sales already visited isn't shown stale, and the form steps back to the Today that

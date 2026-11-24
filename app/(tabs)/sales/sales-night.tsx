@@ -10,6 +10,7 @@ import {
 import { useRouter } from "next/navigation";
 import { cn } from "cn";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { type AccuracyRanges, nightAccuracy } from "@/lib/accuracy";
 import {
   CONDITIONS,
   Jump,
@@ -22,8 +23,10 @@ import {
   errorText,
   overline,
   resetButton,
+  smallCaption,
   withError,
 } from "../shared";
+import { AccuracyCard } from "./accuracy";
 import { importSales, saveSale } from "./actions";
 
 // Mirror lib/sales.ts's MAX_CSV_BYTES and the 9999 cap of its count, not
@@ -124,7 +127,7 @@ export function ImportCard({
       >
         <div className="min-w-0">
           <p className="truncate font-semibold">{title}</p>
-          <p className={cn(caption, "text-[13px] leading-[18px]")}>{detail}</p>
+          <p className={smallCaption}>{detail}</p>
         </div>
         {/* The input is sr-only rather than hidden, so it stays reachable by
             keyboard; the label shows its focus. */}
@@ -232,6 +235,7 @@ export function NightForm({
   night,
   pos,
   lines,
+  accuracy,
 }: {
   date: string;
   night: {
@@ -243,6 +247,7 @@ export function NightForm({
   };
   pos: { covers: number; reservations: number | null } | null;
   lines: Line[];
+  accuracy: AccuracyRanges | null;
 }) {
   const [, startTransition] = useTransition();
   const [errors, setErrors] = useState(new Map<Field, string>());
@@ -424,7 +429,7 @@ export function NightForm({
         </Row>
 
         <div className="flex flex-col gap-0.5 border-t pt-2">
-          <p className={cn(caption, "text-[13px] leading-[18px]")}>
+          <p className={smallCaption}>
             {[
               pos && `POS: ${pos.covers} covers`,
               night.forecastCovers !== null &&
@@ -433,13 +438,19 @@ export function NightForm({
               .filter(Boolean)
               .join(" · ")}
           </p>
-          <p className={cn(caption, "text-[13px] leading-[18px]")}>
+          <p className={smallCaption}>
             Actual:{" "}
             {weather.length > 0 ? weather.join(" · ") : "weather not known"}
           </p>
           <WeatherCredit />
         </div>
       </section>
+
+      <AccuracyCard
+        ranges={accuracy}
+        night={nightAccuracy(night.forecastCovers, night.covers)}
+        date={date}
+      />
 
       <section
         aria-label="Dishes sold"
@@ -487,9 +498,7 @@ export function NightForm({
                     {qty}
                   </span>
                   {edited && (
-                    <span className={cn(caption, "text-[13px] leading-[18px]")}>
-                      POS: {l.posQty}
-                    </span>
+                    <span className={smallCaption}>POS: {l.posQty}</span>
                   )}
                 </span>
               </button>
@@ -523,7 +532,7 @@ export function NightForm({
             </div>
           );
         })}
-        <p className={cn(caption, "py-3 text-[13px] leading-[18px]")}>
+        <p className={cn(smallCaption, "py-3")}>
           Edits only change the numbers the forecast learns from. Your POS
           records stay as they are.
         </p>
@@ -560,7 +569,7 @@ function Row({
         <div className="flex min-w-0 flex-col items-start gap-0.5">
           <h3 className="text-[17px] font-semibold">{title}</h3>
           {edited && <span className={editedChip}>Edited</span>}
-          <p className={cn(caption, "text-[13px] leading-[18px]")}>{note}</p>
+          <p className={smallCaption}>{note}</p>
           {onReset && (
             <button type="button" onClick={onReset} className={resetButton}>
               Reset to POS

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BAD_WEATHER_WALK_INS,
   forecastCovers,
+  savedCovers,
   SHOW_RATE,
   showRate,
   walkInAverage,
@@ -217,5 +218,20 @@ describe("forecastCovers", () => {
       walkIns: average,
       covers: { value: 76, reason: "0 + 76" },
     });
+  });
+});
+
+describe("savedCovers", () => {
+  const night = {
+    booked: 148,
+    walkInsApp: 76,
+    walkInsChef: null,
+    conditionApp: "clear",
+    conditionChef: null,
+  } as const;
+
+  it("is the worked-out total, or null while it can't be worked out", () => {
+    expect(savedCovers(night)).toBe(212);
+    expect(savedCovers({ ...night, booked: null })).toBeNull();
   });
 });

@@ -69,13 +69,15 @@ in `db/` connect through `db/direct.ts` on the unpooled `DATABASE_URL_UNPOOLED`.
 
 `bun run db:seed` runs `db/seed.ts`, which loads the demo bistro: its recipes, dishes
 and components, and the `NIGHTS` nights (in `db/seed.ts`) before the day it runs, with
-their sales. It also loads the order tool's guide, `SHEET` in `db/seed.ts`, and the
-counts and order lines of the `ORDER_DAYS` business days before today's business date
-(`businessDate` in `lib/business-date.ts`). Like `db:migrate` it reads `.env.local`,
-so by default it writes to the shared live database. It skips the bistro if a
-restaurant already exists, and the order guide and history if the restaurant has a
-vendor or a count; to load it into another database, set `DATABASE_URL_UNPOOLED` in
-your shell.
+their sales and, from the second night on, the forecast the app would have saved. It
+also loads the order tool's guide, `SHEET` in `db/seed.ts`, and the counts and order
+lines of the `ORDER_DAYS` business days before today's business date (`businessDate`
+in `lib/business-date.ts`). Like `db:migrate` it reads `.env.local`, so by default it
+writes to the shared live database. It skips the bistro if a restaurant already
+exists, and the order guide and history if the restaurant has a vendor or a count; to
+load it into another database, set `DATABASE_URL_UNPOOLED` in your shell. A database
+seeded before the seed saved forecasts has none for its past nights, so Sales'
+accuracy chart starts from the first night saved through Adjust.
 
 shadcn/ui components live in `components/ui`, added with `bunx shadcn add <name>`.
 They're generated code in the repo, so edit them to match the design. `shadcn add`

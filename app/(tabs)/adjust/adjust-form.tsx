@@ -12,6 +12,7 @@ import {
   WeatherCredit,
   appLine,
   caption,
+  choice,
   errorText,
   resetButton,
   section,
@@ -243,10 +244,7 @@ export function AdjustForm({ date, loaded }: { date: string; loaded: Loaded }) {
         <fieldset className="grid grid-cols-4 gap-1.5">
           <legend className="sr-only">Conditions</legend>
           {(Object.keys(CONDITIONS) as Condition[]).map((c) => (
-            <label
-              key={c}
-              className="flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-[1.5px] bg-card text-[15px] font-semibold has-checked:border-2 has-checked:border-primary has-checked:bg-primary-tint has-checked:text-primary-text-strong has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
-            >
+            <label key={c} className={choice}>
               <input
                 type="radio"
                 name="condition"
