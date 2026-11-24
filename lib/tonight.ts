@@ -39,12 +39,17 @@ export function activeDishes(restaurantId: number) {
   return and(eq(dish.restaurantId, restaurantId), eq(dish.active, true));
 }
 
-// The restaurant Sales reads and writes. The MVP runs one demo restaurant,
-// the first, which getTonight also picks (by its own joined query). Null
-// before there is one.
+// The restaurant Sales and Setup read and write. The MVP runs one demo
+// restaurant, the first, which getTonight also picks (by its own joined
+// query). Null before there is one.
 export async function demoRestaurant() {
   const [place] = await db
-    .select({ id: restaurant.id, zip: restaurant.zip })
+    .select({
+      id: restaurant.id,
+      name: restaurant.name,
+      zip: restaurant.zip,
+      seats: restaurant.seats,
+    })
     .from(restaurant)
     .orderBy(restaurant.id)
     .limit(1);

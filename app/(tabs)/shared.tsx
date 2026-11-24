@@ -2,9 +2,10 @@ import { CheckIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { cn } from "cn";
 import type { containerEnum } from "@/db/schema";
 
-// Classes, labels and pieces shared by the prep Today, Adjust, Count, Prep and Sales
-// screens. The order tool's switcher (app/order/tool-switcher.tsx) uses
-// `overline` and `caption` too, so a change to either shows in its sheet.
+// Classes, labels and pieces shared by the prep Today, Adjust, Count, Prep and
+// Sales screens and Setup's Restaurant screen. The order tool's switcher
+// (app/order/tool-switcher.tsx) uses `overline` and `caption` too, so a change
+// to either shows in its sheet.
 
 export const card = "flex flex-col rounded-2xl border bg-card p-5 shadow-sm";
 // A card holding one thing to edit, as on Adjust and Count.
@@ -27,6 +28,9 @@ export const choice =
   "flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-[1.5px] bg-card text-[15px] font-semibold has-checked:border-2 has-checked:border-primary has-checked:bg-primary-tint has-checked:text-primary-text-strong has-focus-visible:ring-3 has-focus-visible:ring-ring/50";
 // A failed save's message, read out when it appears through role="alert".
 export const errorText = cn(caption, "text-primary-text-strong");
+// A text field, as Prep's note and Setup's restaurant fields.
+export const textInput =
+  "min-h-12 w-full rounded-xl border-[1.5px] bg-card px-3.5 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 // The app's number beside a chef's edit, and the control that goes back to
 // it, as on Adjust and Prep.
 export const appLine = cn(caption, "text-right whitespace-pre-line");
@@ -174,11 +178,9 @@ export function WeatherCredit() {
 }
 
 // What a screen shows before the demo bistro is loaded.
-export function NoRestaurant() {
+export function NoRestaurant({ to = "see tonight" }: { to?: string }) {
   return (
-    <p className={caption}>
-      No restaurant yet. Load the demo bistro to see tonight.
-    </p>
+    <p className={caption}>No restaurant yet. Load the demo bistro to {to}.</p>
   );
 }
 

@@ -31,6 +31,7 @@ import {
   sageChip,
   smallCaption,
   stickyFooter,
+  textInput,
   withError,
 } from "../shared";
 import { savePrepItem } from "./actions";
@@ -317,7 +318,7 @@ function PrepLine({
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder="e.g. cut to 8 oz"
-              className="min-h-12 w-full rounded-xl border-[1.5px] bg-card px-3.5 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              className={textInput}
             />
           </div>
           <button

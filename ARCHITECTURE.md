@@ -8,14 +8,26 @@ inline (planned) marks the rest of its bullet or paragraph.
 
 A Next.js 16 App Router app with two tools: prep, which forecasts tonight's covers and
 what to prep, and order, which turns the nightly inventory count into an order list.
-`app/layout.tsx` loads the fonts and sets the viewport. Each tool has its own folder
-and layout, and each layout renders `TabBar` from `components/tab-bar.tsx`, which
-picks the tool's tabs by its `tool` prop.
+`app/layout.tsx` loads the fonts and sets the viewport. Prep's tabs and the order tool
+each have a folder and a phone layout that renders `TabBar` from
+`components/tab-bar.tsx`, which picks the tool's tabs by its `tool` prop; prep's Setup
+(`app/setup`) has its own tablet layout without one.
 
 The order tool lives in `app/order`: Today (`/order`), Count (`/order/count`), Order
 (`/order/list`) and Guide (`/order/guide`), placeholder titles so far. The switcher at
 the top of order Today (`app/order/tool-switcher.tsx`) opens a sheet linking to both
 tools. (planned) Prep Today gets the same switcher.
+
+The prep tool's tablet Setup lives in `app/setup`, whose layout puts its sections in a
+nav beside the screen, stacked on narrow screens, with a link back to Today and no tab
+bar. Restaurant (`/setup/restaurant`, which `/setup` opens) edits the restaurant's
+name, zip and seats, read through `demoRestaurant`. Name and zip save on blur or Enter
+when they changed, seats per tap, as on Count, each with the `saveRestaurant` Server
+Action beside it, which saves only the fields sent and keeps the zip in plain 5-digit
+form. A zip change revalidates Today and Adjust, whose weather is fetched by it; once
+tonight's row holds its weather, that saved weather keeps winning, so a new zip shows
+from the next night. Breakfast and Lunch show as Coming soon; dinner is the only
+service. (planned) Setup's Recipes and Dishes join it.
 
 The prep tool's phone screens Today (`/`), Prep, Count and Sales sit in the
 `app/(tabs)` route group, whose layout adds the prep tab bar. Today shows tonight's
@@ -92,7 +104,8 @@ through `db/direct.ts`, on the unpooled URL. All the tables are in `db/schema.ts
 their migrations in `drizzle/`.
 The app connects through `db/index.ts`, on Neon's pooled `DATABASE_URL`, and imports
 `server-only`. `lib/tonight.ts` reads tonight for prep Today, Adjust, Count and Prep;
-`app/(tabs)/error.tsx` stands in for a prep tab's screen that fails to load. The
+`app/(tabs)/error.tsx` stands in for a prep tab's screen that fails to load, and
+`app/setup/error.tsx` re-exports it for Setup's. The
 restaurant's time zone is `TIME_ZONE` in `lib/time-zone.ts`: it sets tonight's date
 (`tonightsDate` in `lib/tonight.ts`) for prep Today, Adjust, Count and Prep, and the
 date `saveTonight`, `saveCount`, `buildPrepList` and `savePrepItem` check against,
@@ -110,8 +123,8 @@ One Next.js app holds two tools, prep and order. They share one design and the r
 below for reading and saving data, and their data sits in one database.
 
 The prep tool serves three things: phone screens for the daily routine (Today,
-Adjust, Count, Prep, Sales), a printable prep sheet, and (planned) tablet screens for
-Setup, with data flowing like this:
+Adjust, Count, Prep, Sales), a printable prep sheet, and tablet screens for Setup
+(Restaurant so far), with data flowing like this:
 
 ```
 POS CSV ─┐                      ┌─ Today / Adjust   (covers forecast)
@@ -125,7 +138,7 @@ ignoring case: `date` (yyyy-mm-dd or m/d/yyyy), `item`, `qty`, `covers` (repeate
 each row of a night) and optional `reservations`. Other columns are kept in the raw
 report. A file with any bad row is refused whole, naming the row as a
 spreadsheet numbers it. A row with more or fewer cells than the header is read
-as it is, and blank rows are skipped. Sales reads and writes the first
+as it is, and blank rows are skipped. Sales and Setup read and write the first
 restaurant, through `demoRestaurant` in `lib/tonight.ts`.
 
 (planned) The order tool's phone screens (Today, Count, Order, Guide) turn a photo of
@@ -320,7 +333,7 @@ for past nights (`actualWeather`), in °F and the zip's local time.
   the zip's time zone, because the archive fills today's later hours with forecast
   values and rejects future dates; it skips malformed dates too. The
   archive's most recent days are model analysis that Open-Meteo may revise.
-- (planned) Setup saves the zip in plain 5-digit form and stores the geocoder's
+- Setup saves the zip in plain 5-digit form. (planned) It also stores the geocoder's
   coordinates and time zone on `restaurant`; the weather functions then take those
   instead of the zip, and prep Today reads its time zone from there rather than
   `TIME_ZONE`.
