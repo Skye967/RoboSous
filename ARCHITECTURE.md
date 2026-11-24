@@ -69,8 +69,9 @@ icon. The design tokens (colors, radius, fonts) are CSS variables in `app/global
 shadcn/ui components are in `components/ui`. Drizzle is set up for Neon Postgres: the
 schema is `db/schema.ts`, drizzle-kit generates migrations from it into `drizzle/`
 (configured in `drizzle.config.ts`), and `db/migrate.ts` applies them; both it and
-`db/seed.ts`, which loads the demo bistro, connect through `db/direct.ts`, on the
-unpooled URL. All the tables are in `db/schema.ts`, and their migrations in `drizzle/`.
+`db/seed.ts`, which loads the demo bistro and its order guide and history, connect
+through `db/direct.ts`, on the unpooled URL. All the tables are in `db/schema.ts`, and
+their migrations in `drizzle/`.
 The app connects through `db/index.ts`, on Neon's pooled `DATABASE_URL`, and imports
 `server-only`. `lib/tonight.ts` reads tonight for prep Today, Adjust, Count and Prep;
 `app/(tabs)/error.tsx` stands in for a prep tab's screen that fails to load. The
@@ -79,7 +80,8 @@ restaurant's time zone is `TIME_ZONE` in `lib/time-zone.ts`: it sets tonight's d
 date `saveTonight`, `saveCount`, `buildPrepList` and `savePrepItem` check against,
 and the seed uses it. The covers forecast and the prep calculation are plain
 functions in `lib/covers.ts` and `lib/prep.ts`, and the order tool's business date
-and lock in `lib/business-date.ts`, each tested beside it.
+and lock in `lib/business-date.ts`, each tested beside it. The seed's order history
+ends the business day before `businessDate`'s.
 `lib/weather.ts` fetches a night's weather from Open-Meteo, also tested beside it
 with the network stubbed.
 
