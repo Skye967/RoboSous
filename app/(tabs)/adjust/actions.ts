@@ -90,5 +90,7 @@ export async function saveTonight(
   // refresh when it is shown again, so returning to it finds no stale numbers.
   revalidatePath("/");
   revalidatePath("/prep");
+  // Sales shows a recorded night's saved covers as its app forecast.
+  revalidatePath("/sales");
   return null;
 }

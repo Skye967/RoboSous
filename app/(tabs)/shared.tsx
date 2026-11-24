@@ -2,7 +2,7 @@ import { CheckIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { cn } from "cn";
 import type { containerEnum } from "@/db/schema";
 
-// Classes, labels and pieces shared by the prep Today, Adjust, Count and Prep
+// Classes, labels and pieces shared by the prep Today, Adjust, Count, Prep and Sales
 // screens. The order tool's switcher (app/order/tool-switcher.tsx) uses
 // `overline` and `caption` too, so a change to either shows in its sheet.
 
@@ -13,6 +13,11 @@ export const overline =
   "text-[13px] leading-4 font-semibold tracking-[.08em] text-muted-foreground uppercase";
 export const caption =
   "text-[15px] leading-5 font-medium text-muted-foreground tabular-nums";
+// A small rounded label, given its colors where used, as Prep's states and
+// Sales' Edited.
+export const chip = cn(caption, "rounded-full px-3 py-1");
+// A chip marking a number the chef changed, as on Prep and Sales.
+export const editedChip = cn(chip, "bg-primary-tint text-primary-text-strong");
 // A failed save's message, read out when it appears through role="alert".
 export const errorText = cn(caption, "text-primary-text-strong");
 // The app's number beside a chef's edit, and the control that goes back to
@@ -86,9 +91,9 @@ export function inContainer(
 
 // errors with the message for id set, or removed when message is null; the
 // same map when clearing a message that isn't set, so React skips the render.
-export function withError(
-  errors: Map<number, string>,
-  id: number,
+export function withError<K>(
+  errors: Map<K, string>,
+  id: K,
   message: string | null,
 ) {
   if (message === null && !errors.has(id)) return errors;
@@ -116,6 +121,48 @@ export function DoneMark({ done }: { done: boolean }) {
     </span>
   ) : (
     <span className="size-8 rounded-full border-2 border-muted-foreground" />
+  );
+}
+
+// Steps a count by 10 beside its Stepper, for numbers like bookings that run
+// into the hundreds. Leaving it disabled is how a jump stops at 0 or a cap.
+export function Jump({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="h-11 min-w-11 rounded-xl border-[1.5px] bg-card px-2 text-[15px] font-semibold tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+    >
+      {children}
+    </button>
+  );
+}
+
+// Open-Meteo's data is CC BY 4.0, so every screen showing its weather credits
+// it.
+export function WeatherCredit() {
+  return (
+    <p className="text-[13px] text-muted-foreground">
+      Weather data by{" "}
+      <a
+        href="https://open-meteo.com/"
+        className="text-primary-text underline-offset-4 hover:text-primary-text-strong hover:underline"
+      >
+        Open-Meteo.com
+      </a>
+    </p>
   );
 }
 

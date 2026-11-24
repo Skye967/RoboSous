@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { forecastCovers } from "@/lib/covers";
 import {
   CONDITIONS,
+  Jump,
   Stepper,
+  WeatherCredit,
   appLine,
   caption,
   errorText,
@@ -272,6 +274,7 @@ export function AdjustForm({ date, loaded }: { date: string; loaded: Loaded }) {
               : "App: couldn't load"}
           </p>
         </div>
+        <WeatherCredit />
       </section>
 
       {error && (
@@ -315,29 +318,5 @@ function Top({
         {edited ? "Edited" : auto}
       </span>
     </div>
-  );
-}
-
-function Jump({
-  label,
-  disabled,
-  onClick,
-  children,
-}: {
-  label: string;
-  disabled?: boolean;
-  onClick: () => void;
-  children: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="h-11 min-w-11 rounded-xl border-[1.5px] bg-card px-2 text-[15px] font-semibold tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
-    >
-      {children}
-    </button>
   );
 }

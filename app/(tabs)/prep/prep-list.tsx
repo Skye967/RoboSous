@@ -20,6 +20,8 @@ import {
   appLine,
   caption,
   card,
+  chip,
+  editedChip,
   errorText,
   formatDay,
   inContainer,
@@ -39,8 +41,6 @@ type Saved = {
 
 type Line = Tonight["recipes"][number] &
   Saved & { batchesApp: number; special: boolean };
-
-const chip = cn(caption, "rounded-full px-3 py-1");
 
 export function PrepList({
   date,
@@ -113,11 +113,7 @@ export function PrepList({
           <span className={cn(chip, "bg-sage-tint text-sage-text")}>
             {done} done
           </span>
-          <span
-            className={cn(chip, "bg-primary-tint text-primary-text-strong")}
-          >
-            {changed} changed by chef
-          </span>
+          <span className={editedChip}>{changed} changed by chef</span>
         </div>
 
         {toMake.map((l) => (
