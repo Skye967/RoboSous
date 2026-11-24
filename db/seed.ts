@@ -1,16 +1,22 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { businessDate } from "../lib/business-date";
 import { SHOW_RATE, savedCovers, walkInAverage } from "../lib/covers";
 import type { Report } from "../lib/sales";
 import { TIME_ZONE, today } from "../lib/time-zone";
 import { db } from "./direct";
 import {
+  countLine,
   dish,
   dishComponent,
   dishSale,
+  guideItem,
+  inventoryCount,
+  orderLine,
   recipe,
   restaurant,
   serviceForecast,
   serviceRecord,
+  vendor,
   weatherConditionEnum,
 } from "./schema";
 
@@ -163,8 +169,151 @@ const FRIDAY_COVERS = 207;
 const WEEKDAY_COVERS = [160, 142, 151, 163, 178, FRIDAY_COVERS, 215];
 const NIGHTS = 42;
 
-// mulberry32 with a fixed seed, so every run draws the same weather and
-// variation; only the dates follow the day it runs.
+type GuideRow = {
+  name: string;
+  unit: "case" | "lb" | "each" | "bunch" | "bag" | "jar" | "jug";
+  par: number | null;
+};
+
+// The order guide as the chef's count sheet lists it, in blocks of one section
+// and vendor: sections in walking order, items in written order. The guide
+// itself has no sections; count lines take theirs, and their position, from
+// here.
+const SHEET = [
+  {
+    section: "Walk-in",
+    vendor: "Hilltop Dairy",
+    items: [
+      { name: "Heavy cream", unit: "case", par: 2 },
+      { name: "Butter, unsalted", unit: "case", par: 2 },
+      { name: "Parmesan", unit: "lb", par: null },
+      { name: "Whole milk", unit: "case", par: 1 },
+      { name: "Large eggs", unit: "case", par: 2 },
+      { name: "Burrata", unit: "each", par: 12 },
+      { name: "Gruyère", unit: "lb", par: 5 },
+      { name: "Crème fraîche", unit: "jar", par: 4 },
+      { name: "Buttermilk", unit: "jug", par: 2 },
+      { name: "Mascarpone", unit: "jar", par: 2 },
+      { name: "Greek yogurt", unit: "jar", par: null },
+    ],
+  },
+  {
+    section: "Walk-in",
+    vendor: "Valley Produce",
+    items: [
+      { name: "Yellow onions", unit: "case", par: 4 },
+      { name: "Romaine hearts", unit: "case", par: 3 },
+      { name: "Lemons", unit: "case", par: 1 },
+      { name: "Italian parsley", unit: "bunch", par: 12 },
+      { name: "Thyme", unit: "bunch", par: 6 },
+      { name: "Rosemary", unit: "bunch", par: 4 },
+      { name: "Chives", unit: "bunch", par: 6 },
+      { name: "Kale", unit: "bunch", par: 10 },
+      { name: "Arugula", unit: "case", par: 1 },
+      { name: "Frisée", unit: "case", par: null },
+      { name: "Red onions", unit: "case", par: 1 },
+      { name: "Garlic, peeled", unit: "jar", par: 2 },
+      { name: "Carrots", unit: "case", par: 1 },
+      { name: "Celery", unit: "case", par: 1 },
+      { name: "Leeks", unit: "case", par: 1 },
+      { name: "Fennel", unit: "case", par: 1 },
+      { name: "Russet potatoes", unit: "case", par: 3 },
+      { name: "Cremini mushrooms", unit: "case", par: 2 },
+      { name: "Brussels sprouts", unit: "case", par: 1 },
+      { name: "Cherry tomatoes", unit: "case", par: 2 },
+      { name: "Limes", unit: "case", par: 1 },
+      { name: "Ginger", unit: "lb", par: 2 },
+    ],
+  },
+  {
+    section: "Meat reach-in",
+    vendor: "Coastal Meat & Fish",
+    items: [
+      { name: "Chicken thighs", unit: "case", par: 4 },
+      { name: "Short rib", unit: "lb", par: 30 },
+      { name: "Salmon sides", unit: "each", par: 6 },
+      { name: "Whole chickens", unit: "each", par: 14 },
+      { name: "Duck legs", unit: "each", par: 12 },
+      { name: "Hanger steak", unit: "lb", par: 25 },
+      { name: "Ground beef", unit: "lb", par: 20 },
+      { name: "Pork belly", unit: "lb", par: 10 },
+      { name: "Bacon", unit: "case", par: 1 },
+      { name: "Prosciutto", unit: "lb", par: 2 },
+      { name: "Chicken bones", unit: "lb", par: 20 },
+      { name: "Halibut", unit: "lb", par: 8 },
+      { name: "Mussels", unit: "lb", par: null },
+      { name: "Shrimp", unit: "case", par: 1 },
+    ],
+  },
+  {
+    section: "Dry storage",
+    vendor: "Broadline Foods",
+    items: [
+      { name: "AP flour", unit: "bag", par: 2 },
+      { name: "Canola oil", unit: "jug", par: 3 },
+      { name: "Kosher salt", unit: "case", par: 1 },
+      { name: "Rice", unit: "bag", par: 1 },
+      { name: "Panko", unit: "case", par: 1 },
+      { name: "Polenta", unit: "bag", par: 1 },
+      { name: "Sugar", unit: "bag", par: 1 },
+      { name: "Cornstarch", unit: "bag", par: 1 },
+      { name: "Rigatoni", unit: "case", par: 1 },
+      { name: "Olive oil", unit: "jug", par: 2 },
+      { name: "Red wine vinegar", unit: "jug", par: 1 },
+      { name: "Sherry vinegar", unit: "jug", par: 1 },
+      { name: "Cooking wine", unit: "jug", par: 2 },
+      { name: "Soy sauce", unit: "jug", par: 1 },
+      { name: "Maple syrup", unit: "jug", par: 1 },
+      { name: "Honey", unit: "jar", par: 1 },
+      { name: "Canned tomatoes", unit: "case", par: 2 },
+      { name: "Tomato paste", unit: "case", par: 1 },
+      { name: "Chicken base", unit: "jar", par: 2 },
+      { name: "Anchovies", unit: "jar", par: 2 },
+      { name: "Dried cherries", unit: "lb", par: 2 },
+      { name: "Black peppercorns", unit: "jar", par: 2 },
+      { name: "Chili flakes", unit: "jar", par: 1 },
+      { name: "Paper towels", unit: "case", par: 2 },
+      { name: "Quart deli containers", unit: "case", par: 1 },
+      { name: "Plastic wrap", unit: "each", par: 2 },
+      { name: "Foil", unit: "each", par: 2 },
+      { name: "Nitrile gloves", unit: "case", par: 2 },
+      { name: "Sanitizer", unit: "jug", par: 2 },
+      { name: "Dish soap", unit: "jug", par: null },
+      { name: "Trash bags", unit: "case", par: null },
+    ],
+  },
+  {
+    section: "Line",
+    vendor: "Broadline Foods",
+    items: [
+      { name: "Fryer oil", unit: "jug", par: 6 },
+      { name: "Frozen fries", unit: "case", par: 6 },
+      { name: "Burger buns", unit: "case", par: 4 },
+      { name: "Mayonnaise", unit: "jug", par: 2 },
+      { name: "Dijon mustard", unit: "jar", par: 2 },
+      { name: "Capers", unit: "jar", par: 1 },
+    ],
+  },
+] satisfies {
+  section: string;
+  vendor: string;
+  items: GuideRow[];
+}[];
+
+const GUIDE = SHEET.flatMap(({ section, vendor, items }) =>
+  items.map((item) => ({ ...item, section, vendor })),
+);
+const VENDORS = [...new Set(GUIDE.map((item) => item.vendor))];
+const ORDER_DAYS = 49;
+// The chance an item is filled in on a night's sheet. Most lines stay blank:
+// the chef counts what moves, not the whole guide every night.
+const COUNT_CHANCE = 0.3;
+// Units counted whole; the rest are counted to the quarter.
+const WHOLE_UNITS = new Set<GuideRow["unit"]>(["each", "bunch", "lb"]);
+
+// mulberry32 with a fixed seed, so every run draws the same sequence; only the
+// dates follow the day it runs, and the nights' covers and sales follow their
+// weekdays.
 let state = 0x5eed;
 function random() {
   state = (state + 0x6d2b79f5) | 0;
@@ -174,12 +323,19 @@ function random() {
 }
 const between = (low: number, high: number) => low + random() * (high - low);
 
+// The n days before date (yyyy-mm-dd), as UTC midnights so toISOString() and
+// getUTCDay() read the calendar date.
+function daysBefore(date: string, n: number): Date[] {
+  const [year, month, day] = date.split("-").map(Number);
+  return Array.from(
+    { length: n },
+    (_, i) => new Date(Date.UTC(year, month - 1, day - n + i)),
+  );
+}
+
 // The nights end yesterday in TIME_ZONE: tonight hasn't been served, so it has
 // no service_record yet. They are fixed when seeded, so they age from then.
-const [year, month, day] = today(TIME_ZONE).split("-").map(Number);
-const nights = Array.from({ length: NIGHTS }, (_, i) => {
-  // A UTC midnight, so toISOString() and getUTCDay() read the calendar date.
-  const date = new Date(Date.UTC(year, month - 1, day - NIGHTS + i));
+const nights = daysBefore(today(TIME_ZONE), NIGHTS).map((date) => {
   const roll = random();
   const condition: (typeof weatherConditionEnum.enumValues)[number] =
     roll < 0.6
@@ -235,17 +391,65 @@ const forecasts = nights.slice(1).map((n, i) => {
   };
 });
 
+// The order history ends the business day before the one it runs in, leaving
+// that day open to count. Like the nights, the days are fixed when seeded and
+// age from then. The draws happen here, whether or not the transaction loads
+// them, so the sequence doesn't depend on which parts of the seed run.
+const orderDays = daysBefore(
+  businessDate(new Date(), TIME_ZONE),
+  ORDER_DAYS,
+).map((date) => {
+  const lines = GUIDE.flatMap((item, position) => {
+    if (random() >= COUNT_CHANCE) return [];
+    const raw =
+      item.par === null ? between(1, 6) : item.par * between(0.15, 1.1);
+    const quantity = WHOLE_UNITS.has(item.unit)
+      ? Math.max(1, Math.round(raw))
+      : Math.max(0.25, Math.round(raw * 4) / 4);
+    return [{ item, position, quantity }];
+  });
+  return { date: date.toISOString().slice(0, 10), lines };
+});
+
 const SEED_LOCK = 8_051_402;
 
-// Skips rather than resets when a restaurant exists: the database is shared
-// with production, so a second run must not replace a chef's edits.
+// Each part skips rather than resets: the bistro when a restaurant exists, and
+// the order guide and history when the restaurant has a vendor or a count. The
+// database is shared with production, so a second run must not replace a
+// chef's edits.
 const seeded = await db.transaction(async (tx) => {
-  // Two runs at once would both find no restaurant; the lock makes the second
-  // wait for the first to commit.
+  // Two runs at once would both find no restaurant or no order data; the lock
+  // makes the second wait for the first to commit.
   await tx.execute(sql`select pg_advisory_xact_lock(${SEED_LOCK})`);
-  if ((await tx.select({ id: restaurant.id }).from(restaurant).limit(1)).length)
-    return false;
+  // The restaurant the app reads, as getTonight in lib/tonight.ts picks it.
+  const [existing] = await tx
+    .select({ id: restaurant.id })
+    .from(restaurant)
+    .orderBy(restaurant.id)
+    .limit(1);
+  const restaurantId = existing?.id ?? (await seedBistro(tx));
+  // A restaurant just made has neither.
+  let hasOrders = false;
+  if (existing) {
+    const [someVendor] = await tx
+      .select({ id: vendor.id })
+      .from(vendor)
+      .where(eq(vendor.restaurantId, restaurantId))
+      .limit(1);
+    const [someCount] = await tx
+      .select({ id: inventoryCount.id })
+      .from(inventoryCount)
+      .where(eq(inventoryCount.restaurantId, restaurantId))
+      .limit(1);
+    hasOrders = someVendor !== undefined || someCount !== undefined;
+  }
+  if (!hasOrders) await seedOrders(tx, restaurantId);
+  return { bistro: !existing, orders: !hasOrders };
+});
 
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function seedBistro(tx: Tx) {
   const [{ id: restaurantId }] = await tx
     .insert(restaurant)
     .values({ name: "Demo Bistro", zip: "97214", seats: 122 })
@@ -332,12 +536,103 @@ const seeded = await db.transaction(async (tx) => {
       })),
     ),
   );
-  return true;
-});
+  return restaurantId;
+}
+
+async function seedOrders(tx: Tx, restaurantId: number) {
+  const vendorIds = new Map(
+    (
+      await tx
+        .insert(vendor)
+        .values(VENDORS.map((name) => ({ restaurantId, name })))
+        .returning({ id: vendor.id, name: vendor.name })
+    ).map((v) => [v.name, v.id]),
+  );
+
+  const itemIds = new Map(
+    (
+      await tx
+        .insert(guideItem)
+        .values(
+          GUIDE.map((item) => ({
+            restaurantId,
+            vendorId: vendorIds.get(item.vendor)!,
+            name: item.name,
+            unit: item.unit,
+            par: item.par,
+          })),
+        )
+        .returning({ id: guideItem.id, name: guideItem.name })
+    ).map((g) => [g.name, g.id]),
+  );
+
+  const countIds = new Map(
+    (
+      await tx
+        .insert(inventoryCount)
+        .values(
+          orderDays.map((d) => ({
+            restaurantId,
+            businessDate: d.date,
+            status: "submitted" as const,
+          })),
+        )
+        .returning({
+          id: inventoryCount.id,
+          businessDate: inventoryCount.businessDate,
+        })
+    ).map((c) => [c.businessDate, c.id]),
+  );
+
+  const lines = orderDays.flatMap((d) =>
+    d.lines.map((line) => ({
+      ...line,
+      shared: {
+        inventoryCountId: countIds.get(d.date)!,
+        guideItemId: itemIds.get(line.item.name)!,
+        name: line.item.name,
+        unit: line.item.unit,
+      },
+    })),
+  );
+
+  await tx.insert(countLine).values(
+    lines.map((l) => ({
+      ...l.shared,
+      quantity: l.quantity,
+      section: l.item.section,
+      position: l.position,
+    })),
+  );
+
+  // Every counted item gets a line, an item at par too with an amount of 0.
+  // On a no-par line counted under 3 the chef has set an amount, saved with
+  // the count it was set against; the rest are blank.
+  await tx.insert(orderLine).values(
+    lines.map((l) => {
+      const { par } = l.item;
+      const chefSet = par === null && l.quantity < 3;
+      return {
+        ...l.shared,
+        vendorName: l.item.vendor,
+        par,
+        amountApp:
+          par === null ? null : Math.max(0, Math.ceil(par - l.quantity)),
+        amountChef: chefSet ? 2 : null,
+        countAtEdit: chefSet ? l.quantity : null,
+      };
+    }),
+  );
+}
 
 console.log(
-  seeded
+  seeded.bistro
     ? `Seeded Demo Bistro with ${NIGHTS} nights, ${nights[0].date} to ${nights.at(-1)!.date}.`
-    : "A restaurant already exists; nothing seeded.",
+    : "A restaurant already exists; the bistro wasn't seeded.",
+);
+console.log(
+  seeded.orders
+    ? `Seeded the order guide (${GUIDE.length} items, ${VENDORS.length} vendors) and ${orderDays.length} counted days, ${orderDays[0].date} to ${orderDays.at(-1)!.date}.`
+    : "The restaurant already has order data; the order guide and history weren't seeded.",
 );
 await db.$client.end();
