@@ -15,6 +15,13 @@
       "when": 1795112316967,
       "tag": "0001_night_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795478427786,
+      "tag": "0002_order_tables",
+      "breakpoints": true
     }
   ]
 }
