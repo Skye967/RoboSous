@@ -70,7 +70,7 @@ shadcn/ui components are in `components/ui`. Drizzle is set up for Neon Postgres
 schema is `db/schema.ts`, drizzle-kit generates migrations from it into `drizzle/`
 (configured in `drizzle.config.ts`), and `db/migrate.ts` applies them; both it and
 `db/seed.ts`, which loads the demo bistro, connect through `db/direct.ts`, on the
-unpooled URL. All ten tables are in `db/schema.ts`, and their migrations in `drizzle/`.
+unpooled URL. All the tables are in `db/schema.ts`, and their migrations in `drizzle/`.
 The app connects through `db/index.ts`, on Neon's pooled `DATABASE_URL`, and imports
 `server-only`. `lib/tonight.ts` reads tonight for prep Today, Adjust, Count and Prep;
 `app/(tabs)/error.tsx` stands in for a prep tab's screen that fails to load. The
@@ -85,8 +85,7 @@ with the network stubbed.
 ## Shape of the app
 
 One Next.js app holds two tools, prep and order. They share one design and the rules
-below for reading and saving data; (planned) the order tool's data joins prep's in the
-one database.
+below for reading and saving data, and their data sits in one database.
 
 The prep tool serves three things: phone screens for the daily routine (Today,
 Adjust, Count, Prep, Sales), a printable prep sheet, and (planned) tablet screens for
@@ -121,15 +120,19 @@ Rules both tools follow:
 
 ## Data
 
-Ten Postgres tables in three groups. The restaurant is the umbrella; only the four
-tables directly under it carry `restaurant_id`. A night's recipes and dishes belong to
-the night's restaurant; the database doesn't enforce it.
+Fifteen Postgres tables: ten for prep in three groups, five for order in two. The
+restaurant is the umbrella; only the seven tables directly under it carry
+`restaurant_id`. A night's recipes and dishes belong to the night's restaurant, a
+guide item's vendor to the guide item's restaurant, and a count or order line's guide
+item to the count's restaurant; the database doesn't enforce any of these.
 
 | Group                     | Tables                                                     |
 | ------------------------- | ---------------------------------------------------------- |
 | Setup, set once           | `restaurant`, `dish`, `recipe`, `dish_component`           |
 | Anticipated, each morning | `service_forecast`, `item_count`, `prep_list`, `prep_item` |
 | Recorded, after service   | `service_record`, `dish_sale`                              |
+| Order guide, set once     | `vendor`, `guide_item`                                     |
+| Order, each day           | `inventory_count`, `count_line`, `order_line`              |
 
 Invariants the code relies on:
 
@@ -140,6 +143,16 @@ Invariants the code relies on:
   overridden. "Reset to app" sets it back to null rather than copying the app value.
   Adjust saves the chef's temperature and condition only where they differ from the
   app's, so an Auto value the chef leaves alone stays Auto.
+- **The order list pairs too**: `order_line.amount_app` / `amount_chef`, and
+  `vendor_name` / `vendor_name_chef`. `amount_app` is null when the item has no par
+  or wasn't counted; a check enforces the first. `count_at_edit` is the count when the
+  chef last set `amount_chef`, null when the item wasn't counted, and set only while
+  `amount_chef` is, which a check enforces. `vendor_name` is the guide's vendor and
+  follows guide edits; `vendor_name_chef` is the chef's Change vendor for that day and
+  wins over them. (planned) Reset to app sets `amount_chef` and `count_at_edit` back to
+  null and leaves the vendor; changing the vendor back saves `vendor_name_chef` as
+  null. When the count has since changed, the line shows "Count changed · app now
+  says N".
 - **`walk_ins_app` is the average over all past nights with a walk-in figure, rounded,
   before the weather adjustment**, so the adjustment follows the chef's weather edits;
   `walk_ins_chef`, when set, replaces the adjusted number. It is null when no past night
@@ -164,6 +177,9 @@ Invariants the code relies on:
   check it.
 - **No `item_count` row means not counted.** The prep math treats it as 0 on hand.
   Count shows it as "—"; a count of 0 is a row.
+- **No `count_line` row means not counted**, and unlike prep it is not 0. (planned)
+  The order list counts it in the not-counted note and leaves it off unless the chef
+  adds it by hand, and a blank line on the sheet doesn't become a row.
 - **`prep_item.forecast_amount` and `batches_app` are stored**, not recalculated on
   read. They are saved when the list is built, so the batches don't shift under the
   cooks during the day, and change only when the list is built again from Count,
@@ -185,6 +201,34 @@ Invariants the code relies on:
   them. It fills `temp` and `condition` only where they are null.
 - **A recipe or dish a night references can't be deleted**: those foreign keys have no
   ON DELETE action. (planned) Setup switches it off with `active` instead.
+- **A guide item can be deleted; past days keep it.** `count_line` copies the item's
+  name and unit, and `order_line` also its vendor's name and par, so a past day keeps
+  them after the item is edited or deleted; their `guide_item_id` is set null on
+  delete, after which a line looks like a one-off. (planned) A day not yet locked
+  follows the fields edited on its items and their vendors; a vendor rename updates
+  that day's vendor names, the chef's included, that equal the old name ignoring
+  case.
+- **A vendor with guide items can't be deleted**: that foreign key has no ON DELETE
+  action. (planned) A vendor is removed when its last guide item moves or is deleted.
+- **Order names are unique ignoring case**: vendors and guide items per restaurant,
+  count and order lines per count, and a guide item has at most one line of each kind
+  per count. Checks reject a name, unit, vendor name or section that is empty or has
+  whitespace at either end. (planned) The guide import and the sheet reading trim
+  names and match them ignoring case, and save a blank section as null.
+- **(planned) Every count line has a guide item** until that item is deleted: review
+  fixes a sheet name not in the guide to the right item, adds it to the guide, or
+  removes it. The order list's Add item can also add a one-off for that day with no
+  guide item, with a unit and a vendor the chef picks or types.
+- **An order line pairs with its count line by name.** (planned) When a count line's
+  name or guide item changes, its order line follows. A day has one order line per
+  item, so a write that would add or rename a line onto one the day already has
+  merges the two, keeping the existing line's chef values. Rebuilding the order list
+  updates lines in place and keeps the ones the chef added (`added_by_chef`).
+- **One `inventory_count` per restaurant per business date**, and the day's count and
+  order lines hang off it. (planned) The business day ends at 4am in the restaurant's
+  `TIME_ZONE`, so between midnight and 4am it is still the day before, unlike prep's
+  tonight. A day is read-only once its business date has passed, worked out rather
+  than stored, and Server Actions refuse writes to it.
 
 ## Forecast rules
 
