@@ -61,7 +61,19 @@ letter-size sheet of the same lines shows instead (`PrintSheet` in
 the time printing started and marked when the list is out of date. On Count, a
 build that fails after the chef has left shows no message on return; the next tap
 shows it if the cause remains.
-Sales is a placeholder title so far.
+Sales (`/sales`) shows one recorded night, the latest unless `?night=yyyy-mm-dd`
+picks another, with arrows to the recorded nights either side. Its Import CSV
+sends the picked file, up to 900 KB, to the `importSales` Server Action beside
+it, which reads it; when the file would replace numbers the chef changed on its
+nights, the action writes nothing and the screen asks "Replace your edits?",
+sending it again only on Replace. After an import, Sales opens the latest night
+the file held; the import's message and an open warning clear when the chef
+leaves Sales or moves to another night. The night's reservations (which also step
+by 10), walk-ins (which step covers) and each dish line's sold count save per tap with `saveSale`, shown at once and put back
+with an error if the save fails, as on Count. A number that differs from the
+POS's shows Edited, the POS's number and "Reset to POS"; reservations the chef
+entered where the POS had none can be cleared back to none. A dish line whose POS
+name matched no dish shows the POS name, flagged as not matched.
 The app installs to a phone home screen from `app/manifest.ts`, with no service worker.
 `app/icon.svg` is the browser icon; `scripts/icons.ts` renders it to the two PNGs in
 `public/` that the manifest lists, and to `app/apple-icon.png`, the iOS home-screen
@@ -78,7 +90,8 @@ restaurant's time zone is `TIME_ZONE` in `lib/time-zone.ts`: it sets tonight's d
 (`tonightsDate` in `lib/tonight.ts`) for prep Today, Adjust, Count and Prep, and the
 date `saveTonight`, `saveCount`, `buildPrepList` and `savePrepItem` check against,
 and the seed uses it. The covers forecast and the prep calculation are plain
-functions in `lib/covers.ts` and `lib/prep.ts`, each tested beside it.
+functions in `lib/covers.ts` and `lib/prep.ts`, and the sales import in `lib/sales.ts`,
+each tested beside it.
 `lib/weather.ts` fetches a night's weather from Open-Meteo, also tested beside it
 with the network stubbed.
 
@@ -98,7 +111,14 @@ Weather ─┼─▶ Postgres (Neon) ──▶├─ Count            (on-hand b
 Chef     ┘     via Drizzle      └─ Prep / Print     (batches to make)
 ```
 
-(planned) Sales come in from the POS CSV.
+Sales come in from the POS CSV, parsed by `parseSalesCsv` in `lib/sales.ts`: one
+file holds one or many nights, one row per item line, with columns found by header
+ignoring case: `date` (yyyy-mm-dd or m/d/yyyy), `item`, `qty`, `covers` (repeated on
+each row of a night) and optional `reservations`. Other columns are kept in the raw
+report. A file with any bad row is refused whole, naming the row as a
+spreadsheet numbers it. A row with more or fewer cells than the header is read
+as it is, and blank rows are skipped. Sales reads and writes the first
+restaurant, through `demoRestaurant` in `lib/tonight.ts`.
 
 (planned) The order tool's phone screens (Today, Count, Order, Guide) turn a photo of
 the paper inventory count into an order list grouped by vendor.
@@ -170,19 +190,28 @@ Invariants the code relies on:
   which leaves `batches_chef`, `note` and `done` as they were. Building needs
   tonight's saved `covers`, so bookings come first.
 - **The raw POS report is kept as `jsonb`**, and anything the forecast reads is a real
-  column. (planned) The app does not edit the report.
+  column. The app does not edit the report. It holds the file name, when it was
+  imported and the night's rows as the file had them (`Report` in `lib/sales.ts`;
+  the seed writes the same shape). The POS's numbers are worked out from those rows
+  whenever needed (`readReport`), so a chef's edit is a column that differs from
+  them, and no POS/chef column pairs are stored. A report in another shape reads as
+  having no POS numbers: nothing shows as edited and a re-import doesn't warn.
 - **Walk-ins = `covers` − `reservations`** on `service_record`. `reservations` is null
   until the chef enters it when the POS reports only total covers. Such a night has no
   walk-in figure.
 - **`dish_sale` is unique per night + POS name.** A null `dish_id` means the POS name
   matched no dish; `pos_name` keeps the line. A POS name is unique among a restaurant's
   active dishes, ignoring case, and checks reject one that is empty or has whitespace
-  at either end. (planned) The import trims POS names and matches them to active dishes
-  ignoring case, and a re-import keeps the `dish_id` of a POS name already on that
-  night.
-- **(planned) A re-import replaces only what the POS provides**: the raw report,
-  `covers`, the night's `dish_sale` lines, and `reservations` only when the export has
-  them. It fills `temp` and `condition` only where they are null.
+  at either end. The import trims POS names, sums a file's lines that repeat one
+  ignoring case, and matches them to active dishes ignoring case; a re-import keeps
+  the `dish_id` of a POS name already on that night, ignoring case.
+- **A re-import replaces only what the POS provides**: the raw report, `covers`, the
+  night's `dish_sale` lines, and `reservations` only when the export has them. It
+  fills `temp` and `condition` only where they are null. It warns first when it
+  would change a chef's edit (a number that differs from the stored report's, or
+  reservations entered where it had none) to something else; reservations count
+  only when the new export has them. It refuses a night whose new
+  covers would fall below reservations it keeps.
 - **A recipe or dish a night references can't be deleted**: those foreign keys have no
   ON DELETE action. (planned) Setup switches it off with `active` instead.
 
@@ -259,8 +288,8 @@ for past nights (`actualWeather`), in °F and the zip's local time.
   `condition_app` as the page showed them unless one is already saved, and `covers`
   from `forecastCovers` with `covers` passed as null. It refuses a page rendered for
   another date. A failed save, or a request that never reaches the server, leaves the
-  form and its edits on screen with an error. After a save it revalidates `/` and `/prep`, so
-  a Today or Prep already visited isn't shown stale, and the form steps back to the Today that
+  form and its edits on screen with an error. After a save it revalidates `/`, `/prep` and `/sales`,
+  so a Today, Prep or Sales already visited isn't shown stale, and the form steps back to the Today that
   opened it (found through the browser's Navigation API), or replaces Adjust with
   Today when Adjust wasn't opened from Today, that Today is from an earlier page
   load, or the browser has no Navigation API. If the chef has left Adjust by the
@@ -271,10 +300,12 @@ for past nights (`actualWeather`), in °F and the zip's local time.
   when the fetch fails. `covers` stays null, since a new row has no `booked`. Today's
   "saved wins" rule depends on every first write saving these. Like `saveTonight`, it
   refuses a page rendered for another date.
-- (planned) The import fills `service_record.temp` and `condition` from
+- The import fills `service_record.temp` and `condition` from
   `actualWeather`, only where they are null, so a recent night keeps its first
   values even if Open-Meteo later revises them. Nights left without weather, by an
-  outage or a timeout, are refilled from `actualWeather` on a later import. While
+  outage or a timeout, are refilled from `actualWeather` on a later import of
+  them, as is a night imported on its own date, since the archive is fetched
+  only for nights before today. While
   parsing, it rejects rows dated after today or implausibly old, so the chef sees
   them: `actualWeather` fetches one range from the earliest night to the latest, so
   one bad old date (before 1940, where the archive starts) fails the whole fetch.

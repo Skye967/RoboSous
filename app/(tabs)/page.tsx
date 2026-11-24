@@ -14,6 +14,7 @@ import {
   DoneMark,
   NoRestaurant,
   Placeholder,
+  WeatherCredit,
   caption,
   card,
   formatDay,
@@ -189,15 +190,7 @@ async function Forecast({ tonight }: { tonight: TonightData }) {
         ) : (
           <p className={caption}>Couldn&apos;t load the weather.</p>
         )}
-        <p className="text-[13px] text-muted-foreground">
-          Weather data by{" "}
-          <a
-            href="https://open-meteo.com/"
-            className="text-primary-text underline-offset-4 hover:text-primary-text-strong hover:underline"
-          >
-            Open-Meteo.com
-          </a>
-        </p>
+        <WeatherCredit />
       </section>
     </>
   );

@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { Report } from "../lib/sales";
 import { TIME_ZONE, today } from "../lib/time-zone";
 import { db } from "./direct";
 import {
@@ -201,6 +202,8 @@ const nights = Array.from({ length: NIGHTS }, (_, i) => {
   }));
   return {
     date: date.toISOString().slice(0, 10),
+    // 17:00 UTC the next day: 9 or 10am in TIME_ZONE.
+    importedAt: new Date(date.getTime() + 41 * 3600_000).toISOString(),
     covers,
     reservations,
     temp: Math.round(between(50, 68)),
@@ -269,9 +272,19 @@ const seeded = await db.transaction(async (tx) => {
           nights.map((n) => ({
             restaurantId,
             date: n.date,
-            // Not a real POS layout; anything the forecast reads is a column
-            // beside it.
-            serviceReport: { covers: n.covers, items: n.items },
+            // The shape the Sales import stores (Report in lib/sales.ts), as
+            // if the night came in as a CSV the next morning.
+            serviceReport: {
+              file: "demo-sales.csv",
+              importedAt: n.importedAt,
+              rows: n.items.map((item) => ({
+                Date: n.date,
+                Item: item.posName,
+                Qty: String(item.qty),
+                Covers: String(n.covers),
+                Reservations: String(n.reservations),
+              })),
+            } satisfies Report,
             covers: n.covers,
             reservations: n.reservations,
             temp: n.temp,
