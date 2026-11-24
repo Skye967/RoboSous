@@ -430,12 +430,12 @@ export const guideItem = pgTable(
 
 export const countStatusEnum = pgEnum("count_status", ["draft", "submitted"]);
 
-// business_date is the business day, which ends at 4am restaurant time
-// (TIME_ZONE in lib/time-zone.ts). Server Actions must refuse writes to a day
-// whose business date has passed; nothing stores that it is locked. status
-// must become submitted once the chef has reviewed the count and the order list
-// is built; it is not the lock. photos holds the count sheet's photo URLs, in
-// page order.
+// business_date is the business day, which ends at 4am in the restaurant's
+// TIME_ZONE (lib/time-zone.ts); businessDate in lib/business-date.ts works it
+// out. Server Actions must refuse writes to a day whose business date has
+// passed (isLocked); nothing stores that it is locked. status must become
+// submitted once the chef has reviewed the count and the order list is built;
+// it is not the lock. photos holds the count sheet's photo URLs, in page order.
 export const inventoryCount = pgTable(
   "inventory_count",
   {
