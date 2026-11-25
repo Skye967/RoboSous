@@ -18,6 +18,7 @@ import {
   Stepper,
   caption,
   errorText,
+  quarters,
   section,
   stickyFooter,
   withError,
@@ -164,9 +165,8 @@ export function CountForm({
       </div>
 
       {recipes.map((r) => {
-        // item_count_amount doesn't hold amounts to quarters, and a recipe's
-        // container can become each, so a saved amount is snapped to what the
-        // stepper and partials can send.
+        // item_count_amount doesn't hold amounts to quarters, so a saved
+        // amount is snapped to what the stepper and partials can send.
         const saved = current(r);
         const step = r.container === "each" ? 1 : 4;
         const amount = saved === null ? null : Math.round(saved * step) / step;
@@ -177,8 +177,8 @@ export function CountForm({
         const unit = amount === 1 ? one : many;
         const note =
           r.prepType === "forecast"
-            ? r.par !== null && `minimum ${r.par}`
-            : `par ${r.par}${r.minLevel !== null ? ` · prep under ${r.minLevel}` : ""}`;
+            ? r.par !== null && `minimum ${quarters(r.par)}`
+            : `par ${quarters(r.par ?? 0)}${r.minLevel !== null ? ` · prep under ${quarters(r.minLevel)}` : ""}`;
         const error = errors.get(r.id);
         return (
           <section key={r.id} aria-label={r.name} className={section}>

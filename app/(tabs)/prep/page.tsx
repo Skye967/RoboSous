@@ -1,17 +1,16 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { cn } from "cn";
 import { db } from "@/db";
 import {
-  dish,
-  dishComponent,
   itemCount,
   prepItem,
   prepList,
+  recipe,
   serviceForecast,
 } from "@/db/schema";
-import { activeDishes, getTonight } from "@/lib/tonight";
+import { getTonight, specialRecipes } from "@/lib/tonight";
 import {
   NoRestaurant,
   Placeholder,
@@ -93,7 +92,7 @@ async function Lines() {
     );
   }
 
-  const [items, specials, [saved]] = await Promise.all([
+  const [items, special, [saved]] = await Promise.all([
     db
       .select({
         recipeId: prepItem.recipeId,
@@ -104,31 +103,24 @@ async function Lines() {
       })
       .from(prepItem)
       .where(eq(prepItem.prepListId, prepListId)),
-    // A recipe is special when every active dish using it is a special. Only
-    // recipes on an active dish come back, so a par recipe, on no dish, isn't.
-    db
-      .select({
-        recipeId: dishComponent.recipeId,
-        special: sql<boolean>`bool_and(${dish.special})`,
-      })
-      .from(dishComponent)
-      .innerJoin(
-        dish,
-        and(eq(dish.id, dishComponent.dishId), activeDishes(restaurantId)),
-      )
-      .groupBy(dishComponent.recipeId),
-    // Whether tonight's row or a count was saved after the list was last
-    // built: buildPrepList sets prep_list's updated_at to the database's
-    // now() from before it read anything, and each side is compared in
-    // Postgres so no precision is lost. Any save counts, even one that
-    // changes nothing: saveTonight writes the whole row, weather included,
-    // and saveCount writes a count tapped back to where it was.
+    specialRecipes(restaurantId),
+    // Whether tonight's row, a count or an active recipe was saved after the
+    // list was last built: buildPrepList sets prep_list's updated_at to the
+    // database's now() from before it read anything, and each side is
+    // compared in Postgres so no precision is lost. Any save counts, even one
+    // that changes nothing: saveTonight writes the whole row, weather
+    // included, saveCount writes a count tapped back to where it was, and any
+    // save to an active recipe counts, a rename included.
     db
       .select({
         after: sql<boolean>`${serviceForecast.updatedAt} > ${prepList.updatedAt}
           or exists (select 1 from ${itemCount}
             where ${itemCount.serviceForecastId} = ${serviceForecast.id}
-            and ${itemCount.updatedAt} > ${prepList.updatedAt})`,
+            and ${itemCount.updatedAt} > ${prepList.updatedAt})
+          or exists (select 1 from ${recipe}
+            where ${recipe.restaurantId} = ${serviceForecast.restaurantId}
+            and ${recipe.active}
+            and ${recipe.updatedAt} > ${prepList.updatedAt})`,
       })
       .from(prepList)
       .innerJoin(
@@ -143,9 +135,6 @@ async function Lines() {
   // the stale note asks for.
   const byRecipe = new Map(items.map((i) => [i.recipeId, i]));
   const stale = saved.after || recipes.some((r) => !byRecipe.has(r.id));
-  const special = new Set(
-    specials.filter((s) => s.special).map((s) => s.recipeId),
-  );
   const lines = recipes
     .flatMap((r) => {
       const item = byRecipe.get(r.id);

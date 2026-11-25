@@ -3,11 +3,12 @@ import { io } from "next/cache";
 import { cn } from "cn";
 import { NoRestaurant, Placeholder, overline } from "@/app/(tabs)/shared";
 import { demoRestaurant } from "@/lib/tonight";
+import { pane } from "../shared";
 import { RestaurantForm } from "./restaurant-form";
 
 export default function SetupRestaurant() {
   return (
-    <>
+    <div className={pane}>
       <header className="flex flex-col gap-1">
         <p className={cn(overline, "text-primary-text")}>Restaurant</p>
         <h1 className="font-heading text-3xl font-semibold tracking-tight">
@@ -17,7 +18,7 @@ export default function SetupRestaurant() {
       <Suspense fallback={<Placeholder cards={["h-48", "h-24"]} />}>
         <Settings />
       </Suspense>
-    </>
+    </div>
   );
 }
 

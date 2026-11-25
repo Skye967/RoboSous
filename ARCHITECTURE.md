@@ -20,14 +20,28 @@ tools. (planned) Prep Today gets the same switcher.
 
 The prep tool's tablet Setup lives in `app/setup`, whose layout puts its sections in a
 nav beside the screen, stacked on narrow screens, with a link back to Today and no tab
-bar. Restaurant (`/setup/restaurant`, which `/setup` opens) edits the restaurant's
-name, zip and seats, read through `demoRestaurant`. Name and zip save on blur or Enter
-when they changed, seats per tap, as on Count, each with the `saveRestaurant` Server
-Action beside it, which saves only the fields sent and keeps the zip in plain 5-digit
-form. A zip change revalidates Today and Adjust, whose weather is fetched by it; once
-tonight's row holds its weather, that saved weather keeps winning, so a new zip shows
-from the next night. Breakfast and Lunch show as Coming soon; dinner is the only
-service. (planned) Setup's Recipes and Dishes join it.
+bar. Each section's screen pads itself with `pane` from `app/setup/shared.ts`, and its
+text fields use `TextField` (`app/setup/text-field.tsx`), saved on blur or Enter when
+they changed. Recipes (`/setup/recipes`, which `/setup` opens) lists every recipe
+beside the picked one, `?recipe=<id>`, else the first. "+ New" adds one with
+`createRecipe` and opens it. The name saves like any text field; the container, the
+numbers and In use save per tap, as on Count, through `saveRecipe`, which saves only the
+fields sent and leaves which amounts a type allows to the `recipe_kind` and
+`recipe_amounts` checks. Moving to or from Each starts the container numbers again. Any container change also
+deletes the recipe's count for tonight, in the same transaction.
+Switching between forecast and par asks first, then `switchRecipeType` starts the new
+type's amounts (par keeps a forecast minimum, else twice the batch; forecast starts at 12
+servings per container, one per piece in Each) and, switching to par, deletes the
+recipe's dish components in the same transaction. The container and amounts can't be
+tapped while it saves. Every recipe save revalidates Today, Count and Prep,
+which read the active recipes. Restaurant (`/setup/restaurant`) edits the restaurant's
+name, zip and seats, read through `demoRestaurant`. Name and zip save as text fields,
+seats per tap, each with the `saveRestaurant` Server Action beside it, which saves only
+the fields sent and keeps the zip in plain 5-digit form. A zip change revalidates Today
+and Adjust, whose weather is fetched by it; once tonight's row holds its weather, that
+saved weather keeps winning, so a new zip shows from the next night. Breakfast and
+Lunch show as Coming soon; dinner is the only service. (planned) Setup's Dishes joins
+them.
 
 The prep tool's phone screens Today (`/`), Prep, Count and Sales sit in the
 `app/(tabs)` route group, whose layout adds the prep tab bar. Today shows tonight's
@@ -60,11 +74,13 @@ app" clears any chef value, moving an app-0 line with no note to Covered.
 `savePrepItem` finds
 the line through tonight's dinner row in one query rather than through
 `getTonight`. On hand and the covers in the header are read live, so when
-tonight's row or a count was saved after the list was last built (comparing
+tonight's row, a count or an active recipe was saved after the list was last built (comparing
 `updated_at` in Postgres against the time the build started reading), or an
 active recipe has no line, Prep says so and sends the chef to Count to update
 it, or first to Adjust when tonight's covers aren't set. Any save that starts
-after the build does counts, even one that changes nothing. Before a list
+after the build does counts, even one that changes nothing. Counts are in the
+recipe's container, so changing it in Setup clears the recipe's count for tonight:
+Count asks for it again, and the list shows out of date. Before a list
 exists, Prep sends the chef to Count to build it, or first to Adjust when
 tonight's covers aren't set. Once the list exists, Prep's "Print prep sheet"
 button opens the browser's print dialog; in print, the screen hides and a
@@ -105,7 +121,7 @@ their migrations in `drizzle/`.
 The app connects through `db/index.ts`, on Neon's pooled `DATABASE_URL`, and imports
 `server-only`. `lib/tonight.ts` reads tonight for prep Today, Adjust, Count and Prep;
 `app/(tabs)/error.tsx` stands in for a prep tab's screen that fails to load, and
-`app/setup/error.tsx` re-exports it for Setup's. The
+`app/setup/error.tsx` shows it in Setup's `pane`. The
 restaurant's time zone is `TIME_ZONE` in `lib/time-zone.ts`: it sets tonight's date
 (`tonightsDate` in `lib/tonight.ts`) for prep Today, Adjust, Count and Prep, and the
 date `saveTonight`, `saveCount`, `buildPrepList` and `savePrepItem` check against,
@@ -124,7 +140,7 @@ below for reading and saving data, and their data sits in one database.
 
 The prep tool serves three things: phone screens for the daily routine (Today,
 Adjust, Count, Prep, Sales), a printable prep sheet, and tablet screens for Setup
-(Restaurant so far), with data flowing like this:
+(Recipes and Restaurant so far), with data flowing like this:
 
 ```
 POS CSV ─┐                      ┌─ Today / Adjust   (covers forecast)
@@ -224,7 +240,8 @@ Invariants the code relies on:
 - **Dish components use forecast recipes only.** The database doesn't enforce it:
   a composite foreign key would need `prep_type` copied onto `dish_component`, so
   writing a component and switching a recipe with components to `par` both have to
-  check it.
+  check it. `switchRecipeType` deletes the recipe's components when it switches to
+  `par`. (planned) Setup's Dishes checks it when it writes one.
 - **No `item_count` row means not counted.** The prep math treats it as 0 on hand.
   Count shows it as "—"; a count of 0 is a row.
 - **No `count_line` row means not counted**, and unlike prep it is not 0. (planned)
@@ -259,7 +276,8 @@ Invariants the code relies on:
   only when the new export has them. It refuses a night whose new
   covers would fall below reservations it keeps.
 - **A recipe or dish a night references can't be deleted**: those foreign keys have no
-  ON DELETE action. (planned) Setup switches it off with `active` instead.
+  ON DELETE action. Setup switches a recipe off with `active` instead; (planned)
+  dishes the same way.
 - **A guide item can be deleted; past days keep it.** `count_line` copies the item's
   name and unit, and `order_line` also its vendor's name and par, so a past day keeps
   them after the item is edited or deleted; their `guide_item_id` is set null on

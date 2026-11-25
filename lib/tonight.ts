@@ -1,10 +1,11 @@
 import "server-only";
 import { cache } from "react";
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { cacheLife, io } from "next/cache";
 import { db } from "@/db";
 import {
   dish,
+  dishComponent,
   itemCount,
   prepList,
   recipe,
@@ -37,6 +38,22 @@ export function pastDinners(restaurantId: number, tonight: string) {
 // forecasts and Prep's Special tag reads.
 export function activeDishes(restaurantId: number) {
   return and(eq(dish.restaurantId, restaurantId), eq(dish.active, true));
+}
+
+// The ids of the special recipes: those on an active dish whose active dishes
+// are all specials. A recipe on no active dish, such as a par recipe, isn't
+// special. Prep's Special tag and Setup's Recipes read it.
+export async function specialRecipes(restaurantId: number) {
+  const rows = await db
+    .select({ recipeId: dishComponent.recipeId })
+    .from(dishComponent)
+    .innerJoin(
+      dish,
+      and(eq(dish.id, dishComponent.dishId), activeDishes(restaurantId)),
+    )
+    .groupBy(dishComponent.recipeId)
+    .having(sql`bool_and(${dish.special})`);
+  return new Set(rows.map((r) => r.recipeId));
 }
 
 // The restaurant Sales and Setup read and write. The MVP runs one demo

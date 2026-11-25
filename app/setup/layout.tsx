@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SetupLinks } from "./setup-links";
 
 export const metadata: Metadata = {
   title: "RoboSous Setup",
@@ -7,7 +8,8 @@ export const metadata: Metadata = {
 };
 
 // The tablet shell: the sections beside the screen, stacked on narrow
-// screens. There is no tab bar, so the nav and main pad the bottom inset.
+// screens. There is no tab bar, so the nav pads the bottom inset, and each
+// screen's `pane` (./shared.ts) does too.
 export default function SetupLayout({ children }: LayoutProps<"/setup">) {
   return (
     <div className="flex flex-1 flex-col md:flex-row">
@@ -18,13 +20,7 @@ export default function SetupLayout({ children }: LayoutProps<"/setup">) {
         <p className="mb-4 ml-3 font-heading text-[26px] leading-8 font-semibold">
           Setup
         </p>
-        <Link
-          href="/setup/restaurant"
-          aria-current="page"
-          className="flex min-h-12 items-center rounded-xl bg-primary-tint px-3 font-semibold text-primary-text-strong"
-        >
-          Restaurant
-        </Link>
+        <SetupLinks />
         <div className="flex-1" />
         <Link
           href="/"
@@ -33,7 +29,7 @@ export default function SetupLayout({ children }: LayoutProps<"/setup">) {
           ← Back to today
         </Link>
       </nav>
-      <main className="flex min-w-0 flex-1 flex-col gap-4 px-7 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <main className="flex min-w-0 flex-1 flex-col lg:flex-row">
         {children}
       </main>
     </div>

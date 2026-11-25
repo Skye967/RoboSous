@@ -3,7 +3,7 @@ import { cn } from "cn";
 import type { containerEnum } from "@/db/schema";
 
 // Classes, labels and pieces shared by the prep Today, Adjust, Count, Prep and
-// Sales screens and Setup's Restaurant screen. The order tool's switcher
+// Sales screens and Setup's Recipes and Restaurant screens. The order tool's switcher
 // (app/order/tool-switcher.tsx) uses `overline` and `caption` too, so a change
 // to either shows in its sheet.
 
@@ -22,13 +22,16 @@ export const chip = cn(caption, "rounded-full px-3 py-1");
 export const editedChip = cn(chip, "bg-primary-tint text-primary-text-strong");
 // A chip marking a result, as Prep's done count and Sales' night accuracy.
 export const sageChip = cn(chip, "bg-sage-tint text-sage-text");
+// Prep's and Setup's Special tag.
+export const specialTag =
+  "rounded-full bg-special-tint px-2.5 py-0.5 text-[13px] leading-[18px] font-semibold text-special-text";
 // A radio drawn as a tile, its input sr-only inside the label, as Adjust's
 // conditions and Sales' accuracy ranges.
 export const choice =
   "flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-[1.5px] bg-card text-[15px] font-semibold has-checked:border-2 has-checked:border-primary has-checked:bg-primary-tint has-checked:text-primary-text-strong has-focus-visible:ring-3 has-focus-visible:ring-ring/50";
 // A failed save's message, read out when it appears through role="alert".
 export const errorText = cn(caption, "text-primary-text-strong");
-// A text field, as Prep's note and Setup's restaurant fields.
+// A text field, as Prep's note and Setup's text fields.
 export const textInput =
   "min-h-12 w-full rounded-xl border-[1.5px] bg-card px-3.5 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 // The app's number beside a chef's edit, and the control that goes back to
@@ -89,15 +92,23 @@ export function quarters(n: number) {
   return whole === 0 && part ? part : `${whole}${part}`;
 }
 
-// An amount in a container, "2¼ qt delis"; one or less reads singular, as in
-// "½ qt deli", and 0 plural.
-export function inContainer(
+// The container's name for an amount of it, as shown to the nearest quarter:
+// one or less reads singular, as in "½ qt deli", and 0 plural.
+export function containerName(
   n: number,
   container: (typeof containerEnum.enumValues)[number],
 ) {
   const { one, many } = CONTAINERS[container];
   const shown = Math.round(n * 4) / 4;
-  return `${quarters(n)} ${shown > 0 && shown <= 1 ? one : many}`;
+  return shown > 0 && shown <= 1 ? one : many;
+}
+
+// An amount in a container, "2¼ qt delis".
+export function inContainer(
+  n: number,
+  container: (typeof containerEnum.enumValues)[number],
+) {
+  return `${quarters(n)} ${containerName(n, container)}`;
 }
 
 // errors with the message for id set, or removed when message is null; the

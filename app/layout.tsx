@@ -24,7 +24,8 @@ export const viewport: Viewport = {
   themeColor: "#faf7f2",
   // Lets the page reach under the status bar, notch and home indicator, so
   // `env(safe-area-inset-*)` can be non-zero: the body pads the top and side
-  // insets, and the tab bar, or Setup's layout, the bottom one. In landscape
+  // insets, and the tab bar, or Setup's nav and each screen's `pane`, the
+  // bottom one. In landscape
   // the bar stops at the side padding.
   viewportFit: "cover",
 };
