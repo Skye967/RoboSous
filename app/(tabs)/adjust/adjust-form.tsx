@@ -11,6 +11,7 @@ import {
   Stepper,
   WeatherCredit,
   appLine,
+  backTo,
   caption,
   choice,
   errorText,
@@ -33,15 +34,6 @@ type Loaded = {
 
 // A temperature to step from when neither the chef nor the app has one.
 const START_TEMP = 60;
-
-// The Navigation API's navigation object, which TypeScript's DOM types don't
-// include yet; its history entries they do. Its entries are this origin's, so
-// the one before the current entry is the page Adjust was opened from, when
-// there is one.
-type Navigation = {
-  currentEntry: NavigationHistoryEntry | null;
-  entries(): NavigationHistoryEntry[];
-};
 
 export function AdjustForm({ date, loaded }: { date: string; loaded: Loaded }) {
   const router = useRouter();
@@ -87,26 +79,6 @@ export function AdjustForm({ date, loaded }: { date: string; loaded: Loaded }) {
     [],
   );
 
-  // After a save, step back to the Today that opened Adjust, so history
-  // doesn't hold Today twice. Otherwise Adjust is replaced with Today: when
-  // it wasn't opened from Today, when that Today is from an earlier page load
-  // (the browser may show it as it was before the save), or where the browser
-  // has no Navigation API.
-  function backToToday() {
-    const navigation = (window as { navigation?: Navigation }).navigation;
-    const index = navigation?.currentEntry?.index ?? 0;
-    const previous = navigation?.entries()[index - 1];
-    if (
-      previous?.sameDocument &&
-      previous.url &&
-      new URL(previous.url).pathname === "/"
-    ) {
-      router.back();
-    } else {
-      router.replace("/");
-    }
-  }
-
   const appWeather = [
     tempApp !== null && `${tempApp}°`,
     conditionApp !== null && conditionApp,
@@ -144,7 +116,7 @@ export function AdjustForm({ date, loaded }: { date: string; loaded: Loaded }) {
             setError(result.error);
           } else {
             setDone(true);
-            backToToday();
+            backTo(router, "/");
           }
         });
       }}

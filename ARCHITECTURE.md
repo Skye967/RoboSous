@@ -14,9 +14,18 @@ each have a folder and a phone layout that renders `TabBar` from
 (`app/setup`) has its own tablet layout without one.
 
 The order tool lives in `app/order`: Today (`/order`), Count (`/order/count`), Order
-(`/order/list`) and Guide (`/order/guide`), placeholder titles so far. The switcher at
-the top of order Today (`app/order/tool-switcher.tsx`) opens a sheet linking to both
-tools. (planned) Prep Today gets the same switcher.
+(`/order/list`) and Guide (`/order/guide`); Today, Count and Order are placeholder
+titles so far. The switcher at the top of order Today (`app/order/tool-switcher.tsx`)
+opens a sheet linking to both tools. (planned) Prep Today gets the same switcher.
+
+Guide lists the order guide by vendor with a search, read through `demoRestaurant`.
+Add item (`/order/guide/new`) and Edit item (`/order/guide/[id]`) share one form,
+saved with Save item through the `saveGuideItem` Server Action and deleted, after the
+chef confirms, through `deleteGuideItem`, both in `app/order/guide/actions.ts`. A
+save steps back to Guide; a delete redirects there, replacing the deleted item's page
+in history. The vendor is picked or typed new, and found by name ignoring case.
+`TabBar` reads the selected segment inside `<Suspense>`, since a dynamic segment such
+as `[id]` isn't known until the request.
 
 The prep tool's tablet Setup lives in `app/setup`, whose layout puts its sections in a
 nav beside the screen, stacked on narrow screens, with a link back to Today and no tab
@@ -125,7 +134,8 @@ The app connects through `db/index.ts`, on Neon's pooled `DATABASE_URL`, and imp
 restaurant's time zone is `TIME_ZONE` in `lib/time-zone.ts`: it sets tonight's date
 (`tonightsDate` in `lib/tonight.ts`) for prep Today, Adjust, Count and Prep, and the
 date `saveTonight`, `saveCount`, `buildPrepList` and `savePrepItem` check against,
-and the seed uses it. The covers forecast and the prep calculation are plain
+and the business date `saveGuideItem` finds today's order lines by, and the seed
+uses it. The covers forecast and the prep calculation are plain
 functions in `lib/covers.ts` and `lib/prep.ts`, the sales import in `lib/sales.ts`,
 the forecast accuracy in `lib/accuracy.ts`, the order tool's business date and
 lock in `lib/business-date.ts`, its order amounts in `lib/order.ts`, and its sheet
@@ -168,8 +178,9 @@ Rules both tools follow:
   Action; `buildPrepList` calls the rest, and the prep list `batchesToMake`.
   The order math is `lib/order.ts`: `orderAmount` is the app's amount for one item,
   `buildOrderList` builds a new list from a submitted count, and `recalcOrderList`
-  recalculates the saved lines after the count is edited. The seed uses `orderAmount`;
-  (planned) the order screens' Server Actions call all three. Merging the sheet's
+  recalculates the saved lines after the count is edited. The seed and
+  `saveGuideItem` use `orderAmount`; (planned) the other order screens' Server
+  Actions call all three. Merging the sheet's
   lines and the imported guide is `lib/order-merge.ts`: `mergePages` turns the
   sheet's pages into one line per item, `matchCountRows` pairs them with guide items
   by name, and `mergeOrderGuide` sorts an imported guide into new, updated and
@@ -281,12 +292,16 @@ Invariants the code relies on:
 - **A guide item can be deleted; past days keep it.** `count_line` copies the item's
   name and unit, and `order_line` also its vendor's name and par, so a past day keeps
   them after the item is edited or deleted; their `guide_item_id` is set null on
-  delete, after which a line looks like a one-off. (planned) A day not yet locked
-  follows the fields edited on its items and their vendors; a vendor rename updates
-  that day's vendor names, the chef's included, that equal the old name ignoring
-  case.
+  delete, after which a line looks like a one-off. A day not yet locked follows the
+  fields edited on its items: `saveGuideItem` updates today's count and order lines
+  for the item, those linked to it or, unlinked, with its name, and recalculates
+  `amount_app` from the new par. Adding an item links today's unlinked lines with
+  its name. A rename onto the name of one of today's unlinked lines is refused.
+  (planned) A vendor
+  rename updates that day's vendor names, the chef's included, that equal the old
+  name ignoring case.
 - **A vendor with guide items can't be deleted**: that foreign key has no ON DELETE
-  action. (planned) A vendor is removed when its last guide item moves or is deleted.
+  action. A vendor is removed when its last guide item moves or is deleted.
 - **Order names are unique ignoring case**: vendors and guide items per restaurant,
   count and order lines per count, and a guide item has at most one line of each kind
   per count. Checks reject a name, unit, vendor name or section that is empty or has
@@ -298,18 +313,20 @@ Invariants the code relies on:
   fixes a sheet name not in the guide to the right item, adds it to the guide, or
   removes it. The order list's Add item can also add a one-off for that day with no
   guide item, with a unit and a vendor the chef picks or types.
-- **An order line pairs with its count line by name.** (planned) When a count line's
-  name or guide item changes, its order line follows. A day has one order line per
-  item, so a write that would add or rename a line onto one the day already has
-  merges the two, keeping the existing line's chef values. Rebuilding the order list
+- **An order line pairs with its count line by name.** When a guide item's name
+  changes, `saveGuideItem` renames both in the same write. (planned) When a count
+  line's name or guide item changes at review, its order line follows. A day has one
+  order line per item, so a write that would add or rename a line onto one the day
+  already has merges the two, keeping the existing line's chef values; a guide item
+  rename onto such a name is refused instead. Rebuilding the order list
   updates lines in place and keeps the ones the chef added (`added_by_chef`).
 - **One `inventory_count` per restaurant per business date**, and the day's count and
   order lines hang off it. The business day ends at 4am restaurant time, so between
   midnight and 4am it is still the day before, unlike prep's tonight. `businessDate`
   in `lib/business-date.ts` works it out in a given time zone, and `isLocked` whether
   a day's business date has passed, so the lock is worked out rather than stored.
-  (planned) The order tool passes them `TIME_ZONE`, and Server Actions refuse writes
-  to a locked day.
+  The order tool passes them `TIME_ZONE`. (planned) Server Actions refuse writes to a
+  locked day.
 
 ## Forecast rules
 

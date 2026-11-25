@@ -504,7 +504,8 @@ export const countLine = pgTable(
 // name or guide item changes, its order line must follow (name, guide item,
 // unit, vendor name and par) in the same write. A day has one order line per
 // item: a write that would add or rename a line onto an item or name the day
-// already has must merge the two, keeping the existing line's chef values.
+// already has must merge the two, keeping the existing line's chef values;
+// a guide item rename onto such a name is refused instead.
 // added_by_chef marks a line the chef added by hand, for an item that wasn't
 // counted or a one-off; rebuilding the order list must keep these and update
 // lines in place, so their chef values survive. A one-off, an item not in the

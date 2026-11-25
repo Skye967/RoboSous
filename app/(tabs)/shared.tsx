@@ -125,6 +125,39 @@ export function withError<K>(
   return next;
 }
 
+// The Navigation API's navigation object, which TypeScript's DOM types don't
+// include yet; its history entries they do. Its entries are this origin's, so
+// the one before the current entry is the page this one was opened from, when
+// there is one.
+type Navigation = {
+  currentEntry: NavigationHistoryEntry | null;
+  entries(): NavigationHistoryEntry[];
+};
+
+// After a save, steps back to the screen at path that opened this one, as
+// Adjust does to Today, so history doesn't hold that screen twice. Otherwise
+// this screen is replaced with path: when it wasn't opened from there, when
+// that entry is from an earlier page load (the browser may show it as it was
+// before the save), or where the browser has no Navigation API. Called from
+// client components.
+export function backTo(
+  router: { back(): void; replace(href: string): void },
+  path: string,
+) {
+  const navigation = (window as { navigation?: Navigation }).navigation;
+  const index = navigation?.currentEntry?.index ?? 0;
+  const previous = navigation?.entries()[index - 1];
+  if (
+    previous?.sameDocument &&
+    previous.url &&
+    new URL(previous.url).pathname === path
+  ) {
+    router.back();
+  } else {
+    router.replace(path);
+  }
+}
+
 // Part of a yyyy-mm-dd date, such as its weekday. The date is a calendar day,
 // so it is formatted in UTC, where yyyy-mm-dd parses to that day's midnight.
 export function formatDay(date: string, options: Intl.DateTimeFormatOptions) {
