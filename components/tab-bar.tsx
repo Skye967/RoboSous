@@ -1,7 +1,8 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
-import { useSelectedLayoutSegment } from "next/navigation";
+import { useSelectedLayoutSegments } from "next/navigation";
 import {
   BookIcon,
   CalendarIcon,
@@ -12,8 +13,9 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 
-// Each tab's segment is what useSelectedLayoutSegment() returns on its screen:
-// null on the layout's own page, else the first segment below the layout.
+// Each tab's segment is the first of useSelectedLayoutSegments() on its
+// screen, the first segment below the layout; the hook returns [] on the
+// layout's own page, which SelectedTabs reads as null.
 // Both lists live here because a Server Component layout can't pass the icon
 // components to this one as props.
 const TABS = {
@@ -50,9 +52,35 @@ const TABS = {
 // is the one below the tool's layout. `stickyFooter` in app/(tabs)/shared.tsx
 // sits just above this bar, offset by its height (pt-2, the min-h-14 links and
 // its pb); change them together.
+//
+// On a route with a dynamic segment, such as an order guide item, the segment
+// is only known at request time, so the bar is prerendered with no tab lit
+// and lights its tab when the request arrives.
 export function TabBar({ tool }: { tool: keyof typeof TABS }) {
-  const selected = useSelectedLayoutSegment();
+  return (
+    <Suspense fallback={<Tabs tool={tool} />}>
+      <SelectedTabs tool={tool} />
+    </Suspense>
+  );
+}
 
+function SelectedTabs({ tool }: { tool: keyof typeof TABS }) {
+  const [selected = null, deeper] = useSelectedLayoutSegments();
+  return <Tabs tool={tool} selected={selected} page={deeper === undefined} />;
+}
+
+function Tabs({
+  tool,
+  selected,
+  page = false,
+}: {
+  tool: keyof typeof TABS;
+  // Left out, no tab is lit; null is the layout's own page.
+  selected?: string | null;
+  // Whether the screen is the tab's own page rather than one below it, such
+  // as an order guide item under Guide.
+  page?: boolean;
+}) {
   return (
     <nav
       aria-label="Main"
@@ -61,13 +89,16 @@ export function TabBar({ tool }: { tool: keyof typeof TABS }) {
       {TABS[tool].map(({ segment, href, label, icon: Icon }) => {
         const current = segment === selected;
         // Adjust is reached from prep Today and returns to it, so Today stays
-        // lit there and is the current item, but only the exact page is "page".
+        // lit there and is the current item; only the tab's own page is
+        // "page".
         const active = current || (segment === null && selected === "adjust");
         return (
           <Link
             key={href}
             href={href}
-            aria-current={current ? "page" : active ? "true" : undefined}
+            aria-current={
+              current && page ? "page" : active ? "true" : undefined
+            }
             className={cn(
               "flex min-h-14 flex-1 flex-col items-center gap-1 text-[15px] font-medium",
               active ? "text-primary-text" : "text-muted-foreground",
