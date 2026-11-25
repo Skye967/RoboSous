@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function Setup() {
-  redirect("/setup/restaurant");
+  redirect("/setup/recipes");
 }

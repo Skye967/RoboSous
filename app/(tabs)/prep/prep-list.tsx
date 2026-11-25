@@ -30,6 +30,7 @@ import {
   resetButton,
   sageChip,
   smallCaption,
+  specialTag,
   stickyFooter,
   textInput,
   withError,
@@ -218,11 +219,7 @@ function PrepLine({
         >
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-semibold">{line.name}</h2>
-            {line.special && (
-              <span className="rounded-full bg-special-tint px-2.5 py-0.5 text-[13px] leading-[18px] font-semibold text-special-text">
-                Special
-              </span>
-            )}
+            {line.special && <span className={specialTag}>Special</span>}
           </div>
           <p className={caption}>{onHand(line)}</p>
           <p className={smallCaption}>{duration(line.prepMinutes)}</p>

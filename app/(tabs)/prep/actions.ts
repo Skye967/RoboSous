@@ -29,7 +29,7 @@ import {
 const date = z.iso.date();
 
 // Builds tonight's prep list from the saved covers and the counts as they
-// stand, or rebuilds it once counts or covers change. A rebuild rewrites
+// stand, or rebuilds it once counts, covers or an active recipe change. A rebuild rewrites
 // forecast_amount and batches_app and keeps the chef's batches, notes and
 // done checks. Null when built.
 export async function buildPrepList(input: {
@@ -39,9 +39,9 @@ export async function buildPrepList(input: {
   if (!parsed.success) return { error: "Couldn't build. Try again." };
 
   try {
-    // The list's built-at time, taken before anything is read, so a count or
-    // bookings save that starts after this gets a later updated_at and Prep's
-    // stale check flags it. A string, so Postgres keeps its microseconds.
+    // The list's built-at time, taken before anything is read, so a count,
+    // bookings or recipe save that starts after this gets a later updated_at
+    // and Prep's stale check flags it. A string, so Postgres keeps its microseconds.
     const {
       rows: [{ now: builtAt }],
     } = await db.execute<{ now: string }>(sql`select now()`);
@@ -119,8 +119,8 @@ export async function buildPrepList(input: {
     const servings = servingsNeeded(components, plates);
 
     await db.transaction(async (tx) => {
-      // updated_at is the built-at time Prep's stale check compares counts
-      // and tonight's row against; updating it also makes returning give an
+      // updated_at is the built-at time Prep's stale check compares counts,
+      // tonight's row and the active recipes against; updating it also makes returning give an
       // existing list's id.
       const builtAtValue = sql`${builtAt}`;
       const [list] = await tx
