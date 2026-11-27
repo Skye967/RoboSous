@@ -4,6 +4,7 @@ import { SHOW_RATE, savedCovers, walkInAverage } from "../lib/covers";
 import { orderAmount } from "../lib/order";
 import type { Report } from "../lib/sales";
 import { TIME_ZONE, today } from "../lib/time-zone";
+import type { Transaction } from "./connect";
 import { db } from "./direct";
 import {
   countLine,
@@ -448,9 +449,7 @@ const seeded = await db.transaction(async (tx) => {
   return { bistro: !existing, orders: !hasOrders };
 });
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-async function seedBistro(tx: Tx) {
+async function seedBistro(tx: Transaction) {
   const [{ id: restaurantId }] = await tx
     .insert(restaurant)
     .values({ name: "Demo Bistro", zip: "97214", seats: 122 })
@@ -540,7 +539,7 @@ async function seedBistro(tx: Tx) {
   return restaurantId;
 }
 
-async function seedOrders(tx: Tx, restaurantId: number) {
+async function seedOrders(tx: Transaction, restaurantId: number) {
   const vendorIds = new Map(
     (
       await tx

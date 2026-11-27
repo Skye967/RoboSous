@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { cn } from "cn";
 import {
   CONTAINERS,
   NoRestaurant,
@@ -16,8 +15,9 @@ import {
 import { db } from "@/db";
 import { dish, dishComponent, recipe } from "@/db/schema";
 import { demoRestaurant, specialRecipes } from "@/lib/tonight";
-import { pane } from "../shared";
-import { NewRecipe } from "./new-recipe";
+import { NewItem } from "../new-item";
+import { list, listItem, pane } from "../shared";
+import { createRecipe } from "./actions";
 import { RecipeForm } from "./recipe-form";
 
 export default function SetupRecipes({
@@ -95,33 +95,24 @@ async function Recipes({
 
   return (
     <>
-      <section
-        aria-label="Recipes"
-        className="flex shrink-0 flex-col gap-1 border-b px-3 py-6 lg:w-68 lg:border-r lg:border-b-0 lg:pb-[max(1.5rem,env(safe-area-inset-bottom))]"
-      >
+      <section aria-label="Recipes" className={list}>
         <div className="flex items-center justify-between pb-2 pl-3">
           <p className={overline}>Recipes</p>
-          <NewRecipe />
+          <NewItem create={createRecipe} hrefPrefix="/setup/recipes?recipe=" />
         </div>
-        {recipes.map((r) => {
-          const current = r.id === selected?.id;
-          return (
-            <Link
-              key={r.id}
-              href={`/setup/recipes?recipe=${r.id}`}
-              aria-current={current ? "page" : undefined}
-              className={cn(
-                "flex min-h-14 flex-col justify-center gap-0.5 rounded-xl px-3 py-2",
-                current && "bg-primary-tint text-primary-text-strong",
-              )}
-            >
-              <span className="font-semibold">{r.name}</span>
-              <span className={smallCaption}>
-                {summary(r, special.has(r.id))}
-              </span>
-            </Link>
-          );
-        })}
+        {recipes.map((r) => (
+          <Link
+            key={r.id}
+            href={`/setup/recipes?recipe=${r.id}`}
+            aria-current={r.id === selected?.id ? "page" : undefined}
+            className={listItem}
+          >
+            <span className="font-semibold">{r.name}</span>
+            <span className={smallCaption}>
+              {summary(r, special.has(r.id))}
+            </span>
+          </Link>
+        ))}
       </section>
       <div className={pane}>
         {selected ? (

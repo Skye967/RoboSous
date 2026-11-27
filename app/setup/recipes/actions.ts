@@ -1,29 +1,35 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, notExists } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
   containerEnum,
+  dish,
   dishComponent,
   itemCount,
   prepTypeEnum,
   recipe,
   serviceForecast,
 } from "@/db/schema";
-import { demoRestaurant, tonightsDate } from "@/lib/tonight";
+import { activeDishes, demoRestaurant, tonightsDate } from "@/lib/tonight";
+import {
+  FAILED,
+  INVALID,
+  NO_RESTAURANT,
+  type Result,
+  hasFields,
+} from "../shared";
 
-type Result = { error: string } | null;
-
-const FAILED = { error: "Couldn't save. Try again." };
-const NO_RESTAURANT = { error: "No restaurant yet." };
 const GONE = { error: "This recipe is gone." };
 
 // Count, Prep and Today's checklist read the active recipes and their
-// containers, so every recipe change shows there too.
+// containers, and Setup's Dishes lists the recipes on each plate and the
+// ones it can add, so every recipe change shows there too.
 function revalidateRecipes() {
   revalidatePath("/setup/recipes");
+  revalidatePath("/setup/dishes");
   revalidatePath("/");
   revalidatePath("/count");
   revalidatePath("/prep");
@@ -76,10 +82,7 @@ const inputSchema = z
     prepMinutes: z.int().min(5).max(720).optional(),
     active: z.boolean().optional(),
   })
-  // At least one field besides id: Drizzle throws on an empty set().
-  .refine((d) =>
-    Object.entries(d).some(([key, v]) => key !== "id" && v !== undefined),
-  );
+  .refine(hasFields);
 
 // Saves what the chef changed on a recipe, and only that. Null when saved.
 // Counts are in the recipe's container, so a container change also deletes
@@ -91,7 +94,7 @@ export async function saveRecipe(
   input: z.input<typeof inputSchema>,
 ): Promise<Result> {
   const parsed = inputSchema.safeParse(input);
-  if (!parsed.success) return { error: "Check the details and try again." };
+  if (!parsed.success) return INVALID;
   const { id, ...fields } = parsed.data;
 
   try {
@@ -155,7 +158,7 @@ export async function switchRecipeType(
   input: z.input<typeof switchSchema>,
 ): Promise<Result> {
   const parsed = switchSchema.safeParse(input);
-  if (!parsed.success) return { error: "Check the details and try again." };
+  if (!parsed.success) return INVALID;
   const { id, to } = parsed.data;
 
   try {
@@ -211,6 +214,52 @@ export async function switchRecipeType(
     if (!found) return GONE;
   } catch (error) {
     console.error("Switching a recipe's type failed:", error);
+    return FAILED;
+  }
+
+  revalidateRecipes();
+  return null;
+}
+
+const switchOffSchema = z.object({
+  ids: z.array(z.int().positive()).min(1).max(50),
+});
+
+// Switches off the recipes Dishes offered when a special came off the menu,
+// in one write, so the offer can't half succeed. A recipe a dish on the menu
+// still uses is left on.
+export async function switchOffRecipes(
+  input: z.input<typeof switchOffSchema>,
+): Promise<Result> {
+  const parsed = switchOffSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+
+  try {
+    const place = await demoRestaurant();
+    if (!place) return NO_RESTAURANT;
+    await db
+      .update(recipe)
+      .set({ active: false })
+      .where(
+        and(
+          inArray(recipe.id, parsed.data.ids),
+          eq(recipe.restaurantId, place.id),
+          notExists(
+            db
+              .select({ id: dishComponent.dishId })
+              .from(dishComponent)
+              .innerJoin(dish, eq(dish.id, dishComponent.dishId))
+              .where(
+                and(
+                  eq(dishComponent.recipeId, recipe.id),
+                  activeDishes(place.id),
+                ),
+              ),
+          ),
+        ),
+      );
+  } catch (error) {
+    console.error("Switching off recipes failed:", error);
     return FAILED;
   }
 

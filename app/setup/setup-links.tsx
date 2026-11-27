@@ -7,6 +7,7 @@ import { cn } from "cn";
 // Each section's segment is what useSelectedLayoutSegment() returns on its
 // screen, the first segment below app/setup/layout.tsx.
 const SECTIONS = [
+  { segment: "dishes", label: "Dishes" },
   { segment: "recipes", label: "Recipes" },
   { segment: "restaurant", label: "Restaurant" },
 ] as const;

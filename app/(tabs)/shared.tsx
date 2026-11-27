@@ -3,7 +3,7 @@ import { cn } from "cn";
 import type { containerEnum } from "@/db/schema";
 
 // Classes, labels and pieces shared by the prep Today, Adjust, Count, Prep and
-// Sales screens and Setup's Recipes and Restaurant screens. The order tool's switcher
+// Sales screens and Setup's Dishes, Recipes and Restaurant screens. The order tool's switcher
 // (app/order/tool-switcher.tsx) uses `overline` and `caption` too, so a change
 // to either shows in its sheet.
 
@@ -22,6 +22,8 @@ export const chip = cn(caption, "rounded-full px-3 py-1");
 export const editedChip = cn(chip, "bg-primary-tint text-primary-text-strong");
 // A chip marking a result, as Prep's done count and Sales' night accuracy.
 export const sageChip = cn(chip, "bg-sage-tint text-sage-text");
+// A chip marking something not matched yet, as Sales' and Dishes' POS names.
+export const specialChip = cn(chip, "bg-special-tint text-special-text");
 // Prep's and Setup's Special tag.
 export const specialTag =
   "rounded-full bg-special-tint px-2.5 py-0.5 text-[13px] leading-[18px] font-semibold text-special-text";
