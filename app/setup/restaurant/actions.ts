@@ -6,6 +6,13 @@ import { z } from "zod";
 import { db } from "@/db";
 import { restaurant } from "@/db/schema";
 import { demoRestaurant } from "@/lib/tonight";
+import {
+  FAILED,
+  INVALID,
+  NO_RESTAURANT,
+  type Result,
+  hasFields,
+} from "../shared";
 
 // lib/weather.ts matches the zip exactly against the geocoder's postcodes,
 // so it is kept in plain 5-digit form. restaurant_seats checks only
@@ -21,10 +28,7 @@ const inputSchema = z
       .optional(),
     seats: z.int().min(0).max(999).optional(),
   })
-  // At least one field: Drizzle throws on an empty set().
-  .refine(
-    (d) => d.name !== undefined || d.zip !== undefined || d.seats !== undefined,
-  );
+  .refine(hasFields);
 
 type SaveRestaurantInput = z.input<typeof inputSchema>;
 
@@ -32,20 +36,20 @@ type SaveRestaurantInput = z.input<typeof inputSchema>;
 // saved.
 export async function saveRestaurant(
   input: SaveRestaurantInput,
-): Promise<{ error: string } | null> {
+): Promise<Result> {
   const parsed = inputSchema.safeParse(input);
-  if (!parsed.success) return { error: "Check the details and try again." };
+  if (!parsed.success) return INVALID;
 
   try {
     const place = await demoRestaurant();
-    if (!place) return { error: "No restaurant yet." };
+    if (!place) return NO_RESTAURANT;
     await db
       .update(restaurant)
       .set(parsed.data)
       .where(eq(restaurant.id, place.id));
   } catch (error) {
     console.error("Saving the restaurant failed:", error);
-    return { error: "Couldn't save. Try again." };
+    return FAILED;
   }
 
   revalidatePath("/setup/restaurant");

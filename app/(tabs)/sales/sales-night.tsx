@@ -18,7 +18,7 @@ import {
   WeatherCredit,
   caption,
   card,
-  chip,
+  specialChip,
   editedChip,
   errorText,
   overline,
@@ -480,11 +480,7 @@ export function NightForm({
                 <span className="flex min-w-0 flex-col items-start gap-0.5">
                   <span className="text-[17px] font-semibold">{name}</span>
                   {l.name === null && (
-                    <span
-                      className={cn(chip, "bg-special-tint text-special-text")}
-                    >
-                      Not matched to a dish
-                    </span>
+                    <span className={specialChip}>Not matched to a dish</span>
                   )}
                   {edited && <span className={editedChip}>Edited</span>}
                 </span>

@@ -223,10 +223,12 @@ export async function importSales(
       ).size;
     });
 
-    // Today and Adjust read past nights for the walk-in average.
+    // Today and Adjust read past nights for the walk-in average, and
+    // Setup's Dishes the last night's lines under each POS name.
     revalidatePath("/sales");
     revalidatePath("/");
     revalidatePath("/adjust");
+    revalidatePath("/setup/dishes");
     return {
       imported: { nights: nights.length, latest: dates.at(-1)!, unmatched },
     };
@@ -325,5 +327,6 @@ export async function saveSale(
   revalidatePath("/sales");
   revalidatePath("/");
   revalidatePath("/adjust");
+  revalidatePath("/setup/dishes");
   return null;
 }

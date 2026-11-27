@@ -11,6 +11,12 @@ function verifyFull(url: string): string {
   );
 }
 
+// A transaction's handle, as both connections give it to db.transaction's
+// callback.
+export type Transaction = Parameters<
+  Parameters<ReturnType<typeof connect>["transaction"]>[0]
+>[0];
+
 export function connect(name: "DATABASE_URL" | "DATABASE_URL_UNPOOLED") {
   const url = process.env[name];
   if (!url) {

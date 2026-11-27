@@ -29,7 +29,7 @@ import {
 const date = z.iso.date();
 
 // Builds tonight's prep list from the saved covers and the counts as they
-// stand, or rebuilds it once counts, covers or an active recipe change. A rebuild rewrites
+// stand, or rebuilds it once counts, covers, an active recipe or a dish change. A rebuild rewrites
 // forecast_amount and batches_app and keeps the chef's batches, notes and
 // done checks. Null when built.
 export async function buildPrepList(input: {
@@ -120,7 +120,7 @@ export async function buildPrepList(input: {
 
     await db.transaction(async (tx) => {
       // updated_at is the built-at time Prep's stale check compares counts,
-      // tonight's row and the active recipes against; updating it also makes returning give an
+      // tonight's row, the active recipes and the dishes against; updating it also makes returning give an
       // existing list's id.
       const builtAtValue = sql`${builtAt}`;
       const [list] = await tx

@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { cn } from "cn";
 import { db } from "@/db";
 import {
+  dish,
   itemCount,
   prepItem,
   prepList,
@@ -104,13 +105,16 @@ async function Lines() {
       .from(prepItem)
       .where(eq(prepItem.prepListId, prepListId)),
     specialRecipes(restaurantId),
-    // Whether tonight's row, a count or an active recipe was saved after the
-    // list was last built: buildPrepList sets prep_list's updated_at to the
-    // database's now() from before it read anything, and each side is
-    // compared in Postgres so no precision is lost. Any save counts, even one
-    // that changes nothing: saveTonight writes the whole row, weather
-    // included, saveCount writes a count tapped back to where it was, and any
-    // save to an active recipe counts, a rename included.
+    // Whether tonight's row, a count, an active recipe or a dish was saved
+    // after the list was last built: buildPrepList sets prep_list's
+    // updated_at to the database's now() from before it read anything, and
+    // each side is compared in Postgres so no precision is lost. Any save
+    // counts, even one that changes nothing: saveTonight writes the whole
+    // row, weather included, saveCount writes a count tapped back to where it
+    // was, and any save to an active recipe counts, a rename included. Any
+    // dish counts, off the menu too, since switching one off is a save to it,
+    // and any change to its recipes in Dishes saves the dish too; a recipe
+    // switched to par counts through its own save.
     db
       .select({
         after: sql<boolean>`${serviceForecast.updatedAt} > ${prepList.updatedAt}
@@ -120,7 +124,10 @@ async function Lines() {
           or exists (select 1 from ${recipe}
             where ${recipe.restaurantId} = ${serviceForecast.restaurantId}
             and ${recipe.active}
-            and ${recipe.updatedAt} > ${prepList.updatedAt})`,
+            and ${recipe.updatedAt} > ${prepList.updatedAt})
+          or exists (select 1 from ${dish}
+            where ${dish.restaurantId} = ${serviceForecast.restaurantId}
+            and ${dish.updatedAt} > ${prepList.updatedAt})`,
       })
       .from(prepList)
       .innerJoin(

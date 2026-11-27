@@ -16,10 +16,11 @@ import {
   smallCaption,
   specialTag,
 } from "@/app/(tabs)/shared";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import type { recipe } from "@/db/schema";
+import { ConfirmPanel } from "../confirm-panel";
+import { names, send, servings, servingsUnit } from "../shared";
 import { TextField } from "../text-field";
+import { Toggle } from "../toggle";
 import { saveRecipe, switchRecipeType } from "./actions";
 
 type Recipe = Pick<
@@ -103,26 +104,6 @@ const KINDS = {
   },
 } as const;
 
-async function save(input: Parameters<typeof saveRecipe>[0]) {
-  try {
-    return await saveRecipe(input);
-  } catch {
-    // The request itself failed, such as on a dropped connection.
-    return { error: "Couldn't save. Try again." };
-  }
-}
-
-function servings(n: number) {
-  return `${n} ${n === 1 ? "serving" : "servings"}`;
-}
-
-// "Short rib and Half chicken", "A, B and C".
-function names(list: string[]) {
-  return list.length < 2
-    ? list.join("")
-    : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
-}
-
 // The selected recipe. Everything but the name and type saves per tap, shown
 // at once and put back with an error if the save fails, as on Count. The
 // name saves on blur or Enter; the type saves after the chef confirms it.
@@ -160,7 +141,7 @@ export function RecipeForm({
     setError(null);
     startTransition(async () => {
       addPatch(fields);
-      const result = await save({ id: saved.id, ...fields });
+      const result = await send(saveRecipe({ id: saved.id, ...fields }));
       if (result) setError(result.error);
     });
   }
@@ -251,7 +232,7 @@ export function RecipeForm({
         label: "Servings per batch",
         help: "Plates one batch covers",
         value: perBatch,
-        unit: perBatch === 1 ? "serving" : "servings",
+        unit: servingsUnit(perBatch),
         spoken: servings(perBatch),
         fewer: perBatch > 1 ? { servingsPerBatch: perBatch - 1 } : undefined,
         more:
@@ -327,7 +308,7 @@ export function RecipeForm({
           maxLength={MAX_NAME}
           invalid="Enter the recipe's name."
           check={(value) => value.length > 0}
-          onSave={(value) => save({ id: saved.id, name: value })}
+          onSave={(value) => send(saveRecipe({ id: saved.id, name: value }))}
         />
         <Kind
           recipe={r}
@@ -365,28 +346,19 @@ export function RecipeForm({
             </div>
           ))}
         </fieldset>
-        <div className="flex items-center justify-between gap-4 border-t pt-4">
-          <div>
-            <p
-              id="recipe-active"
-              className="text-[17px] leading-[22px] font-semibold"
-            >
-              In use
-            </p>
-            <p className={caption}>
-              {!r.active
-                ? "Hidden from Count and Prep · history is kept"
-                : forecast && special
-                  ? "Only specials use this · drops off the prep list when they come off the menu"
-                  : "Shows on Count and the prep list"}
-            </p>
-          </div>
-          <Switch
-            aria-labelledby="recipe-active"
-            checked={r.active}
-            onCheckedChange={(active) => patch({ active })}
-          />
-        </div>
+        <Toggle
+          id="recipe-active"
+          label="In use"
+          help={
+            !r.active
+              ? "Hidden from Count and Prep · history is kept"
+              : forecast && special
+                ? "Only specials use this · Dishes offers to switch it off when they come off the menu and switches it back on when they return"
+                : "Shows on Count and the prep list"
+          }
+          checked={r.active}
+          onChange={(active) => patch({ active })}
+        />
       </section>
 
       <section aria-label="Amounts" className={cn(card, "gap-0")}>
@@ -477,9 +449,7 @@ function Kind({
   function switchTo(to: Recipe["prepType"]) {
     setError(null);
     startTransition(async () => {
-      const result = await switchRecipeType({ id: r.id, to }).catch(() => ({
-        error: "Couldn't save. Try again.",
-      }));
+      const result = await send(switchRecipeType({ id: r.id, to }));
       if (result) setError(result.error);
       else setConfirm(null);
     });
@@ -513,47 +483,22 @@ function Kind({
       </div>
       <p className={caption}>{KINDS[r.prepType].help}</p>
       {confirm && confirm !== r.prepType && (
-        <section
-          role="alert"
-          className="mt-1.5 flex flex-col gap-2.5 rounded-2xl border-[1.5px] border-primary bg-primary-tint px-4 py-3.5"
+        <ConfirmPanel
+          title={`Switch ${r.name} to ${confirm}?`}
+          confirm={`Switch to ${confirm}`}
+          cancel={`Keep ${r.prepType}`}
+          onConfirm={() => switchTo(confirm)}
+          onCancel={() => setConfirm(null)}
+          pending={pending}
+          error={error}
+          className="mt-1.5"
         >
-          <div>
-            <p className="font-semibold text-primary-text-strong">
-              Switch {r.name} to {confirm}?
-            </p>
-            <p className={cn(caption, "text-foreground")}>
-              {confirm === "par"
-                ? usedIn.length
-                  ? `It comes off ${names(usedIn.map((d) => d.name))}, since par items aren't on dishes. It's then made back up to par each day.`
-                  : "It's then made back up to par each day, not prepped from the forecast."
-                : "Forecast recipes are prepped from the dishes that use them. Add it to each dish that uses it, with its servings per plate; until then the forecast preps none of it."}
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <Button
-              size="cta"
-              className="flex-1"
-              disabled={pending}
-              onClick={() => switchTo(confirm)}
-            >
-              Switch to {confirm}
-            </Button>
-            <Button
-              variant="outline"
-              size="cta"
-              className="flex-1 border-[1.5px] bg-card"
-              disabled={pending}
-              onClick={() => setConfirm(null)}
-            >
-              Keep {r.prepType}
-            </Button>
-          </div>
-          {error && (
-            <p role="alert" className={errorText}>
-              {error}
-            </p>
-          )}
-        </section>
+          {confirm === "par"
+            ? usedIn.length
+              ? `It comes off ${names(usedIn.map((d) => d.name))}, since par items aren't on dishes. It's then made back up to par each day.`
+              : "It's then made back up to par each day, not prepped from the forecast."
+            : "Forecast recipes are prepped from the dishes that use them. Add it to each dish that uses it, with its servings per plate; until then the forecast preps none of it."}
+        </ConfirmPanel>
       )}
     </fieldset>
   );

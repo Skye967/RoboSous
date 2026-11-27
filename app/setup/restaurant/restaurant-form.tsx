@@ -11,21 +11,13 @@ import {
   errorText,
   smallCaption,
 } from "@/app/(tabs)/shared";
+import { send } from "../shared";
 import { TextField } from "../text-field";
 import { saveRestaurant } from "./actions";
 
 // Mirror inputSchema's name and seats caps in ./actions.ts.
 const MAX_NAME = 80;
 const MAX_SEATS = 999;
-
-async function save(input: Parameters<typeof saveRestaurant>[0]) {
-  try {
-    return await saveRestaurant(input);
-  } catch {
-    // The request itself failed, such as on a dropped connection.
-    return { error: "Couldn't save. Try again." };
-  }
-}
 
 export function RestaurantForm({
   name,
@@ -49,7 +41,7 @@ export function RestaurantForm({
             autoComplete="organization"
             invalid="Enter the restaurant's name."
             check={(value) => value.length > 0}
-            onSave={(value) => save({ name: value })}
+            onSave={(value) => send(saveRestaurant({ name: value }))}
           />
           <TextField
             id="restaurant-zip"
@@ -59,7 +51,7 @@ export function RestaurantForm({
             autoComplete="postal-code"
             invalid="Enter a 5-digit ZIP code."
             check={(value) => /^\d{5}$/.test(value)}
-            onSave={(value) => save({ zip: value })}
+            onSave={(value) => send(saveRestaurant({ zip: value }))}
           />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
@@ -111,7 +103,7 @@ function Seats({ saved }: { saved: number }) {
     setError(null);
     startTransition(async () => {
       setShown(to);
-      const result = await save({ seats: to });
+      const result = await send(saveRestaurant({ seats: to }));
       if (taps.current === tap) setError(result?.error ?? null);
     });
   }

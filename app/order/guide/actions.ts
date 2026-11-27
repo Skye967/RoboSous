@@ -3,9 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { RedirectType, redirect } from "next/navigation";
 import { and, eq, isNull, notExists, or, sql } from "drizzle-orm";
-import { DrizzleQueryError } from "drizzle-orm/errors";
 import { z } from "zod";
-import { db } from "@/db";
+import { db, type Transaction } from "@/db";
 import {
   countLine,
   guideItem,
@@ -14,6 +13,7 @@ import {
   vendor,
 } from "@/db/schema";
 import { businessDate } from "@/lib/business-date";
+import { uniqueViolation } from "@/lib/db-errors";
 import { orderAmount } from "@/lib/order";
 import { TIME_ZONE } from "@/lib/time-zone";
 import { demoRestaurant } from "@/lib/tonight";
@@ -31,23 +31,6 @@ const inputSchema = z.object({
 
 type SaveGuideItemInput = z.input<typeof inputSchema>;
 type Result = { error: string; field?: "name" } | null;
-
-// The unique index a failed write broke, or null when it failed otherwise.
-// Drizzle wraps pg's error, which carries the code and the index's name.
-function uniqueViolation(error: unknown) {
-  const cause = error instanceof DrizzleQueryError ? error.cause : error;
-  if (
-    cause instanceof Error &&
-    "code" in cause &&
-    cause.code === "23505" &&
-    "constraint" in cause
-  ) {
-    return cause.constraint;
-  }
-  return null;
-}
-
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 // Removes the vendor once no guide item has it. There is no vendor screen, so
 // a vendor is kept only while it has items, and one left empty would
