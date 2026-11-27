@@ -1,5 +1,6 @@
 import { CheckIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { cn } from "cn";
+import { buttonVariants } from "@/components/ui/button";
 import type { containerEnum } from "@/db/schema";
 
 // Classes, labels and pieces shared by the prep Today, Adjust, Count, Prep and
@@ -31,6 +32,9 @@ export const specialTag =
 // conditions and Sales' accuracy ranges.
 export const choice =
   "flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-[1.5px] bg-card text-[15px] font-semibold has-checked:border-2 has-checked:border-primary has-checked:bg-primary-tint has-checked:text-primary-text-strong has-focus-visible:ring-3 has-focus-visible:ring-ring/50";
+// A radio drawn as a pill, sized to its label, so a row of options wraps, as
+// the order guide's vendors and units and Import's columns.
+export const pill = cn(choice, "min-h-11 rounded-full px-3.5");
 // A failed save's message, read out when it appears through role="alert".
 export const errorText = cn(caption, "text-primary-text-strong");
 // A text field, as Prep's note and Setup's text fields.
@@ -227,6 +231,45 @@ export function WeatherCredit() {
 export function NoRestaurant({ to = "see tonight" }: { to?: string }) {
   return (
     <p className={caption}>No restaurant yet. Load the demo bistro to {to}.</p>
+  );
+}
+
+// A button that opens the file picker for a CSV, as Sales' Import CSV and the
+// order guide's Import. The input is sr-only rather than hidden, so it stays
+// reachable by keyboard; the label shows its focus. It is rendered from client
+// components, which pass onFile.
+export function CsvPicker({
+  label,
+  disabled = false,
+  onFile,
+}: {
+  label: string;
+  disabled?: boolean;
+  onFile: (file: File) => void;
+}) {
+  return (
+    <label
+      className={cn(
+        buttonVariants({ variant: "outline" }),
+        "h-12 cursor-pointer rounded-xl border-[1.5px] bg-card px-4 text-base font-semibold has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+        disabled && "pointer-events-none opacity-50",
+      )}
+    >
+      {label}
+      <input
+        type="file"
+        accept=".csv,text/csv"
+        disabled={disabled}
+        className="sr-only"
+        onChange={(event) => {
+          const input = event.currentTarget;
+          const file = input.files?.[0];
+          // Cleared so picking the same file again still fires change.
+          input.value = "";
+          if (file) onFile(file);
+        }}
+      />
+    </label>
   );
 }
 

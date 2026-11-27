@@ -7,38 +7,18 @@ import {
   Stepper,
   backTo,
   caption,
-  choice,
   errorText,
+  pill,
   section,
   smallCaption,
   stickyFooter,
   textInput,
 } from "@/app/(tabs)/shared";
 import { Button } from "@/components/ui/button";
-import type { GuideItem } from "@/lib/order";
+import { type GuideItem, MAX_TEXT, PAR_LIMIT, UNITS } from "@/lib/order";
 import { deleteGuideItem, saveGuideItem } from "./actions";
 
-// Mirror inputSchema's text and par bounds in ./actions.ts.
-const MAX_TEXT = 80;
-const PAR_LIMIT = 1000000;
 const step = (n: number) => Math.round(n * 1e6) / 1e6;
-
-// The units a chef picks from, with their plural; mirrors GuideRow's unit in
-// db/seed.ts. An item can have another unit, such as an imported one, which
-// is offered beside these and reads the same for one or several.
-const UNITS: Record<string, string> = {
-  case: "cases",
-  lb: "lb",
-  each: "each",
-  bunch: "bunches",
-  bag: "bags",
-  jar: "jars",
-  jug: "jugs",
-};
-
-// A radio drawn as a pill, sized to its label, so a row of vendors or units
-// wraps.
-const pill = cn(choice, "min-h-11 rounded-full px-3.5");
 
 type Result = Awaited<ReturnType<typeof saveGuideItem>>;
 

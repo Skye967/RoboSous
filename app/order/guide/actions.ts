@@ -14,19 +14,21 @@ import {
 } from "@/db/schema";
 import { businessDate } from "@/lib/business-date";
 import { uniqueViolation } from "@/lib/db-errors";
-import { orderAmount } from "@/lib/order";
+import { MAX_ROWS } from "@/lib/guide-import";
+import { type GuideItem, MAX_TEXT, PAR_LIMIT, orderAmount } from "@/lib/order";
+import { key, mergeOrderGuide } from "@/lib/order-merge";
 import { TIME_ZONE } from "@/lib/time-zone";
 import { demoRestaurant } from "@/lib/tonight";
+import { guideItems } from "./guide";
 
-// guide_item_par holds par under 1000000; the database doesn't limit the
-// text, so the cap is held here. item-form.tsx's MAX_TEXT and PAR_LIMIT
-// mirror these bounds. Ids are int4 in the database.
+const text = z.string().trim().min(1).max(MAX_TEXT);
+// Ids are int4 in the database.
 const inputSchema = z.object({
   id: z.int().positive().max(2147483647).optional(),
-  name: z.string().trim().min(1).max(80),
-  vendor: z.string().trim().min(1).max(80),
-  unit: z.string().trim().min(1).max(80),
-  par: z.number().min(0).lt(1000000).nullable(),
+  name: text,
+  vendor: text,
+  unit: text,
+  par: z.number().min(0).lt(PAR_LIMIT).nullable(),
 });
 
 type SaveGuideItemInput = z.input<typeof inputSchema>;
@@ -83,6 +85,91 @@ function linesOf(
   );
 }
 
+// Today's count, by business date, or undefined before one is started.
+async function todaysCount(tx: Transaction, restaurantId: number) {
+  const [today] = await tx
+    .select({ id: inventoryCount.id })
+    .from(inventoryCount)
+    .where(
+      and(
+        eq(inventoryCount.restaurantId, restaurantId),
+        eq(inventoryCount.businessDate, businessDate(new Date(), TIME_ZONE)),
+      ),
+    );
+  return today;
+}
+
+type Seller = { id: number; name: string };
+
+function addVendor(tx: Transaction, restaurantId: number, name: string) {
+  return tx
+    .insert(vendor)
+    .values({ restaurantId, name })
+    .returning({ id: vendor.id, name: vendor.name })
+    .then(([added]) => added);
+}
+
+// Adds a guide item, or writes over the one it was (before), and makes
+// today's count and order lines for it (linesOf) follow, since a day not yet
+// locked follows its guide items (the order tables' comment in db/schema.ts);
+// earlier days are locked and keep their copies. A unit change relabels
+// today's count in the new unit with no conversion, since the guide has no
+// pack sizes, and recalculates the amount from it. todayId is today's count,
+// undefined when there is none yet. The caller removes a vendor the item
+// leaves with no items (dropEmptyVendor).
+async function writeGuideItem(
+  tx: Transaction,
+  restaurantId: number,
+  todayId: number | undefined,
+  before: { id: number; name: string } | undefined,
+  seller: Seller,
+  { name, unit, par }: Pick<GuideItem, "name" | "unit" | "par">,
+) {
+  const fields = { vendorId: seller.id, name, unit, par };
+  let itemId: number;
+  if (before) {
+    itemId = before.id;
+    await tx
+      .update(guideItem)
+      .set({ ...fields, updatedAt: new Date() })
+      .where(eq(guideItem.id, itemId));
+  } else {
+    [{ id: itemId }] = await tx
+      .insert(guideItem)
+      .values({ restaurantId, ...fields })
+      .returning({ id: guideItem.id });
+  }
+  if (todayId === undefined) return;
+
+  // Added, the item takes over today's unlinked lines with its name.
+  // UPDATE reads each row as it was, so guide_item_id is still null on a
+  // line being linked.
+  const chefVendor = sql`case when ${orderLine.guideItemId} is null and ${orderLine.addedByChef} then coalesce(${orderLine.vendorNameChef}, ${orderLine.vendorName}) else ${orderLine.vendorNameChef} end`;
+  const oldName = before?.name ?? name;
+  const [counted] = await tx
+    .update(countLine)
+    .set({ guideItemId: itemId, name, unit, updatedAt: new Date() })
+    .where(linesOf(countLine, todayId, itemId, oldName))
+    .returning({ quantity: countLine.quantity });
+  await tx
+    .update(orderLine)
+    .set({
+      guideItemId: itemId,
+      name,
+      unit,
+      vendorName: seller.name,
+      // A one-off the chef added, now linked, keeps its vendor as the
+      // chef's; other unlinked lines take the guide's. A chef's vendor
+      // that is now the guide's is saved as null.
+      vendorNameChef: sql`case when lower(${chefVendor}) = lower(${seller.name}) then null else ${chefVendor} end`,
+      par,
+      // Null for a line the chef added for an item that wasn't counted.
+      amountApp: counted ? orderAmount(par, counted.quantity) : null,
+      updatedAt: new Date(),
+    })
+    .where(linesOf(orderLine, todayId, itemId, oldName));
+}
+
 const REFUSED = {
   gone: { error: "This item was deleted. Go back to the guide." },
   item: (name: string) => ({
@@ -99,17 +186,13 @@ const REFUSED = {
   }),
 };
 
-// Adds an item to the order guide, or saves the chef's edit of one. The vendor
-// is found by name ignoring case, or added; one the item leaves with no items
-// is removed. Today's count and order lines for the item (linesOf) follow it,
-// taking its id, name, unit and, on the order line, vendor and par, since a
-// day not yet locked follows its guide items (the order tables' comment in
-// db/schema.ts); earlier days are locked and keep their copies. A rename onto
-// the name of one of today's lines that no item has is refused rather than
-// merged; one onto another item's name is refused by guide_item_name. A unit
-// change relabels today's count in the new unit with no conversion, since the
-// guide has no pack sizes, and recalculates the amount from it; the chef
-// re-enters the count or sets the amount on the order list. Null when saved.
+// Adds an item to the order guide, or saves the chef's edit of one, through
+// writeGuideItem. The vendor is found by name ignoring case, or added; one
+// the item leaves with no items is removed. A rename onto the name of one of
+// today's lines that no item has is refused rather than merged; one onto
+// another item's name is refused by guide_item_name. After a unit change the
+// chef re-enters the count or sets the amount on the order list. Null when
+// saved.
 export async function saveGuideItem(
   input: SaveGuideItemInput,
 ): Promise<Result> {
@@ -124,18 +207,7 @@ export async function saveGuideItem(
     // Each refusal is returned before the first write, since returning from
     // the transaction commits it.
     const refused = await db.transaction(async (tx): Promise<Result> => {
-      const [today] = await tx
-        .select({ id: inventoryCount.id })
-        .from(inventoryCount)
-        .where(
-          and(
-            eq(inventoryCount.restaurantId, place.id),
-            eq(
-              inventoryCount.businessDate,
-              businessDate(new Date(), TIME_ZONE),
-            ),
-          ),
-        );
+      const today = await todaysCount(tx, place.id);
 
       let before: { id: number; vendorId: number; name: string } | undefined;
       if (id !== undefined) {
@@ -174,59 +246,15 @@ export async function saveGuideItem(
             eq(sql`lower(${vendor.name})`, sql`lower(${vendorName})`),
           ),
         );
-      const [seller] = found
-        ? [found]
-        : await tx
-            .insert(vendor)
-            .values({ restaurantId: place.id, name: vendorName })
-            .returning({ id: vendor.id, name: vendor.name });
-
-      const fields = { vendorId: seller.id, name, unit, par };
-      let itemId: number;
-      if (before) {
-        itemId = before.id;
-        await tx
-          .update(guideItem)
-          .set({ ...fields, updatedAt: new Date() })
-          .where(eq(guideItem.id, itemId));
-        if (before.vendorId !== seller.id) {
-          await dropEmptyVendor(tx, before.vendorId);
-        }
-      } else {
-        [{ id: itemId }] = await tx
-          .insert(guideItem)
-          .values({ restaurantId: place.id, ...fields })
-          .returning({ id: guideItem.id });
+      const seller = found ?? (await addVendor(tx, place.id, vendorName));
+      await writeGuideItem(tx, place.id, today?.id, before, seller, {
+        name,
+        unit,
+        par,
+      });
+      if (before && before.vendorId !== seller.id) {
+        await dropEmptyVendor(tx, before.vendorId);
       }
-      if (!today) return null;
-
-      // Added, the item takes over today's unlinked lines with its name.
-      // UPDATE reads each row as it was, so guide_item_id is still null on a
-      // line being linked.
-      const chefVendor = sql`case when ${orderLine.guideItemId} is null and ${orderLine.addedByChef} then coalesce(${orderLine.vendorNameChef}, ${orderLine.vendorName}) else ${orderLine.vendorNameChef} end`;
-      const oldName = before?.name ?? name;
-      const [counted] = await tx
-        .update(countLine)
-        .set({ guideItemId: itemId, name, unit, updatedAt: new Date() })
-        .where(linesOf(countLine, today.id, itemId, oldName))
-        .returning({ quantity: countLine.quantity });
-      await tx
-        .update(orderLine)
-        .set({
-          guideItemId: itemId,
-          name,
-          unit,
-          vendorName: seller.name,
-          // A one-off the chef added, now linked, keeps its vendor as the
-          // chef's; other unlinked lines take the guide's. A chef's vendor
-          // that is now the guide's is saved as null.
-          vendorNameChef: sql`case when lower(${chefVendor}) = lower(${seller.name}) then null else ${chefVendor} end`,
-          par,
-          // Null for a line the chef added for an item that wasn't counted.
-          amountApp: counted ? orderAmount(par, counted.quantity) : null,
-          updatedAt: new Date(),
-        })
-        .where(linesOf(orderLine, today.id, itemId, oldName));
       return null;
     });
     if (refused) return refused;
@@ -287,4 +315,76 @@ export async function deleteGuideItem(
   revalidatePath("/order", "layout");
   // Outside the try: redirect throws to make Next navigate.
   redirect("/order/guide", RedirectType.replace);
+}
+
+const importSchema = z
+  .array(
+    z.object({
+      name: text,
+      vendorName: text,
+      unit: text,
+      par: inputSchema.shape.par,
+    }),
+  )
+  .min(1)
+  .max(MAX_ROWS);
+
+// Saves an imported order guide as mergeOrderGuide sorts it against the guide
+// as saved, through writeGuideItem: a new name is added with the import's
+// par, and an item whose unit or vendor differs is updated, keeping its own
+// name and par. The merge runs here as well as on the review, so an import
+// can't change the par of an item already in the guide. The review sends the
+// new items the chef kept and the updated ones. Null when saved.
+export async function importGuide(
+  input: z.input<typeof importSchema>,
+): Promise<{ error: string } | null> {
+  const parsed = importSchema.safeParse(input);
+  if (!parsed.success) return { error: "Couldn't import. Try again." };
+
+  try {
+    const place = await demoRestaurant();
+    if (!place) return { error: "No restaurant yet." };
+    await db.transaction(async (tx) => {
+      const today = await todaysCount(tx, place.id);
+      const guide = await guideItems(tx, place.id);
+      const { added, updated } = mergeOrderGuide(guide, parsed.data);
+      // Every vendor has an item (dropEmptyVendor), so the guide holds them
+      // all. A vendor the guide doesn't have is added once, as the merge
+      // spells it, and the next item naming it finds it here. Vendors the
+      // import empties are removed only at the end, so none is removed while
+      // a later item may still name it.
+      const vendors = new Map<string, Seller>(
+        guide.map((item) => [
+          key(item.vendorName),
+          { id: item.vendorId, name: item.vendorName },
+        ]),
+      );
+      const sellerOf = async (name: string) => {
+        let seller = vendors.get(key(name));
+        if (!seller) {
+          seller = await addVendor(tx, place.id, name);
+          vendors.set(key(name), seller);
+        }
+        return seller;
+      };
+      const left = new Set<number>();
+      for (const item of added) {
+        const seller = await sellerOf(item.vendorName);
+        await writeGuideItem(tx, place.id, today?.id, undefined, seller, item);
+      }
+      // An updated item keeps the guide's id, name and vendorId.
+      for (const item of updated) {
+        const seller = await sellerOf(item.vendorName);
+        await writeGuideItem(tx, place.id, today?.id, item, seller, item);
+        if (seller.id !== item.vendorId) left.add(item.vendorId);
+      }
+      for (const vendorId of left) await dropEmptyVendor(tx, vendorId);
+    });
+  } catch (error) {
+    console.error("Importing the order guide failed:", error);
+    return { error: "Couldn't import. Try again." };
+  }
+
+  revalidatePath("/order", "layout");
+  return null;
 }

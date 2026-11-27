@@ -9,10 +9,11 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "cn";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { type AccuracyRanges, nightAccuracy } from "@/lib/accuracy";
 import {
   CONDITIONS,
+  CsvPicker,
   Jump,
   Stepper,
   WeatherCredit,
@@ -129,39 +130,21 @@ export function ImportCard({
           <p className="truncate font-semibold">{title}</p>
           <p className={smallCaption}>{detail}</p>
         </div>
-        {/* The input is sr-only rather than hidden, so it stays reachable by
-            keyboard; the label shows its focus. */}
-        <label
-          className={cn(
-            buttonVariants({ variant: "outline" }),
-            "h-12 cursor-pointer rounded-xl border-[1.5px] bg-card px-4 text-base font-semibold has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
-            pending && "pointer-events-none opacity-50",
-          )}
-        >
-          Import CSV
-          <input
-            type="file"
-            accept=".csv,text/csv"
-            disabled={pending}
-            className="sr-only"
-            onChange={(event) => {
-              const input = event.currentTarget;
-              const file = input.files?.[0];
-              // Cleared so picking the same file again still fires change.
-              input.value = "";
-              if (!file) return;
-              setConfirm(null);
-              if (file.size > MAX_FILE_BYTES) {
-                setMessage({
-                  text: "That file is too big to import.",
-                  error: true,
-                });
-                return;
-              }
-              send(file, false);
-            }}
-          />
-        </label>
+        <CsvPicker
+          label="Import CSV"
+          disabled={pending}
+          onFile={(file) => {
+            setConfirm(null);
+            if (file.size > MAX_FILE_BYTES) {
+              setMessage({
+                text: "That file is too big to import.",
+                error: true,
+              });
+              return;
+            }
+            send(file, false);
+          }}
+        />
       </section>
 
       {confirm && (
