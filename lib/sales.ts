@@ -1,5 +1,5 @@
-import Papa from "papaparse";
 import { z } from "zod";
+import { type Row, cell, headerName, isBlank, readCsv } from "./csv";
 
 // A POS sales export, one or many nights in one file. Each row is one item
 // line: date, item, qty, plus the night's covers and, when the POS has them,
@@ -29,14 +29,12 @@ function wholeNumber(text: string) {
   return /^\d+(\.0+)?$/.test(text) ? Number(text) : NaN;
 }
 
-// A row as Papaparse gives it with header: true. A row with more fields than
-// the header holds the rest in __parsed_extra; a row with fewer has no key
-// for the missing ones.
+// A Row (lib/csv.ts) as zod checks it: the file is untrusted until parsed
+// against a schema, and a saved report is read back through it.
 const rowSchema = z.record(
   z.string(),
   z.union([z.string(), z.array(z.string())]),
-);
-type Row = z.infer<typeof rowSchema>;
+) satisfies z.ZodType<Row>;
 
 // What service_report holds: the night's rows exactly as the file had them,
 // with the file's name and when it was imported. Never edited, so the POS's
@@ -67,12 +65,7 @@ const REQUIRED = ["date", "item", "qty", "covers"] as const;
 
 // Each wanted column's header as the file spells it.
 function findColumns(headers: string[]): Columns | string {
-  const names = headers.map((h) =>
-    h
-      .replace(/^\uFEFF/, "")
-      .trim()
-      .toLowerCase(),
-  );
+  const names = headers.map(headerName);
   const byName = new Map(names.map((name, i) => [name, headers[i]]));
   const twice = [...REQUIRED, "reservations"].find(
     (name) => names.indexOf(name) !== names.lastIndexOf(name),
@@ -91,19 +84,6 @@ function findColumns(headers: string[]): Columns | string {
     covers: byName.get("covers")!,
     reservations: byName.get("reservations"),
   };
-}
-
-// A row with nothing in it, such as a blank line or a run of commas, which
-// spreadsheets export after the data.
-function isBlank(row: Row) {
-  return Object.values(row)
-    .flat()
-    .every((v) => v.trim() === "");
-}
-
-function cell(row: Row, header: string | undefined) {
-  const value = header === undefined ? undefined : row[header];
-  return typeof value === "string" ? value.trim() : "";
 }
 
 // yyyy-mm-dd, or m/d/yyyy as spreadsheets write it; null when neither, or not
@@ -179,25 +159,11 @@ export function parseSalesCsv(
   text: string,
   today: string,
 ): { nights: ParsedNight[] } | { error: string } {
-  // Blank lines are kept as rows and skipped below, so each row's index
-  // matches the row a spreadsheet shows.
-  const { data, errors, meta } = Papa.parse<unknown>(text, { header: true });
-  // Only a broken quote garbles rows. A row with more or fewer fields than
-  // the header is read as it is, and a missing cell fails the checks below
-  // when it matters.
-  const problem = errors.find((e) => e.type === "Quotes");
-  if (problem) {
-    return {
-      error:
-        problem.row === undefined
-          ? `The file couldn't be read: ${problem.message}.`
-          : // A quote error's row counts the header, unlike the data rows.
-            `Row ${problem.row + 1}: ${problem.message}.`,
-    };
-  }
-  const rows = z.array(rowSchema).safeParse(data);
+  const csv = readCsv(text);
+  if ("error" in csv) return csv;
+  const rows = z.array(rowSchema).safeParse(csv.rows);
   if (!rows.success) return { error: "The file couldn't be read." };
-  const columns = findColumns(meta.fields ?? []);
+  const columns = findColumns(csv.headers);
   if (typeof columns === "string") return { error: columns };
 
   const byDate = new Map<string, { row: Row; line: number }[]>();

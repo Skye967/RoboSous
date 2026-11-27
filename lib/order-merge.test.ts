@@ -167,4 +167,43 @@ describe("mergeOrderGuide", () => {
       unchanged: [guide[1]],
     });
   });
+
+  it("compares units ignoring case and keeps the guide's spelling", () => {
+    const merged = mergeOrderGuide(guide, [
+      { name: "Heavy cream", unit: "CASE", vendorName: "Dairy", par: 2 },
+      { name: "Parmesan", unit: "LB", vendorName: "Broadline", par: null },
+    ]);
+    expect(merged).toEqual({
+      added: [],
+      updated: [{ ...guide[2], vendorName: "Broadline" }],
+      unchanged: [guide[0]],
+    });
+  });
+
+  it("spells a known unit as the guide's units do, and keeps any other", () => {
+    const merged = mergeOrderGuide(guide, [
+      { name: "Lemons", unit: "EACH", vendorName: "Produce", par: 1 },
+      { name: "Shallots", unit: " Bag ", vendorName: "Produce", par: 2 },
+      { name: "Olive oil", unit: "Tin", vendorName: "Produce", par: 1 },
+    ]);
+    expect(merged.added.map((item) => item.unit)).toEqual(["bag", "Tin"]);
+    expect(merged.updated.map((item) => item.unit)).toEqual(["each"]);
+  });
+
+  it("spells a vendor as the guide does, or as the import first does", () => {
+    const merged = mergeOrderGuide(guide, [
+      { name: "Ricotta", unit: "jar", vendorName: "DAIRY", par: 2 },
+      { name: "Ramps", unit: "lb", vendorName: " FORAGER CO ", par: 1 },
+      { name: "Morels", unit: "lb", vendorName: "Forager Co", par: 1 },
+      { name: "Parmesan", unit: "lb", vendorName: "forager co", par: null },
+    ]);
+    expect(merged.added.map((item) => item.vendorName)).toEqual([
+      "Dairy",
+      "FORAGER CO",
+      "FORAGER CO",
+    ]);
+    expect(merged.updated.map((item) => item.vendorName)).toEqual([
+      "FORAGER CO",
+    ]);
+  });
 });

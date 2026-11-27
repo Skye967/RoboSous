@@ -24,6 +24,12 @@ saved with Save item through the `saveGuideItem` Server Action and deleted, afte
 chef confirms, through `deleteGuideItem`, both in `app/order/guide/actions.ts`. A
 save steps back to Guide; a delete redirects there, replacing the deleted item's page
 in history. The vendor is picked or typed new, and found by name ignoring case.
+Import (`/order/guide/import`) reads a CSV in the browser: the chef picks the file,
+confirms which column is the name, vendor, unit and par, then reviews the new, updated
+and unchanged items (`import-review.tsx`) and can leave a new item out. Saving calls
+`importGuide`, which merges the items again against the saved guide, so pars already
+in the guide stay as they are. Guide, Import and `importGuide` read the guide
+through `guideItems` in `app/order/guide/guide.ts`.
 `TabBar` reads the selected segment inside `<Suspense>`, since a dynamic segment such
 as `[id]` isn't known until the request.
 
@@ -158,10 +164,11 @@ The app connects through `db/index.ts`, on Neon's pooled `DATABASE_URL`, and imp
 restaurant's time zone is `TIME_ZONE` in `lib/time-zone.ts`: it sets tonight's date
 (`tonightsDate` in `lib/tonight.ts`) for prep Today, Adjust, Count and Prep, and the
 date `saveTonight`, `saveCount`, `buildPrepList` and `savePrepItem` check against,
-and the business date `saveGuideItem` finds today's order lines by, and the seed
-uses it. The covers forecast and the prep calculation are plain
-functions in `lib/covers.ts` and `lib/prep.ts`, the sales import in `lib/sales.ts`,
-the forecast accuracy in `lib/accuracy.ts`, the order tool's business date and
+and the business date `writeGuideItem` finds today's order lines by, and the seed
+uses it. The covers forecast and the prep calculation are plain functions in
+`lib/covers.ts` and `lib/prep.ts`, the sales import in `lib/sales.ts` and the guide
+import in `lib/guide-import.ts`, both reading CSV through `lib/csv.ts`, the
+forecast accuracy in `lib/accuracy.ts`, the order tool's business date and
 lock in `lib/business-date.ts`, its order amounts in `lib/order.ts`, and its sheet
 and guide merging in `lib/order-merge.ts`, each tested beside it. The seed's order
 history ends the business day before `businessDate`'s. `lib/weather.ts` fetches a
@@ -206,13 +213,13 @@ Rules both tools follow:
   The order math is `lib/order.ts`: `orderAmount` is the app's amount for one item,
   `buildOrderList` builds a new list from a submitted count, and `recalcOrderList`
   recalculates the saved lines after the count is edited. The seed and
-  `saveGuideItem` use `orderAmount`; (planned) the other order screens' Server
-  Actions call all three. Merging the sheet's
-  lines and the imported guide is `lib/order-merge.ts`: `mergePages` turns the
-  sheet's pages into one line per item, `matchCountRows` pairs them with guide items
-  by name, and `mergeOrderGuide` sorts an imported guide into new, updated and
-  unchanged items; (planned) Count's reading and review and the Guide import call
-  them.
+  `writeGuideItem`, for `saveGuideItem` and `importGuide`, use `orderAmount`;
+  (planned) the other order screens' Server Actions call all three. Merging the
+  sheet's lines and the imported guide is `lib/order-merge.ts`: `mergePages` turns
+  the sheet's pages into one line per item, `matchCountRows` pairs them with guide
+  items by name, and `mergeOrderGuide` sorts an imported guide into new, updated
+  and unchanged items; the Guide import and `importGuide` call `mergeOrderGuide`,
+  and (planned) Count's reading and review call the other two.
 - **Reads happen in Server Components and never write.** A read that needs the clock
   or the database calls `io()` first and sits inside `<Suspense>`, so the build
   prerenders only the shell around it. A `"use cache"` function is the exception: it
@@ -324,11 +331,11 @@ Invariants the code relies on:
   name and unit, and `order_line` also its vendor's name and par, so a past day keeps
   them after the item is edited or deleted; their `guide_item_id` is set null on
   delete, after which a line looks like a one-off. A day not yet locked follows the
-  fields edited on its items: `saveGuideItem` updates today's count and order lines
-  for the item, those linked to it or, unlinked, with its name, and recalculates
-  `amount_app` from the new par. Adding an item links today's unlinked lines with
-  its name. A rename onto the name of one of today's unlinked lines is refused.
-  (planned) A vendor
+  fields edited on its items: `saveGuideItem` and `importGuide`, through
+  `writeGuideItem`, update today's count and order lines for the item, those
+  linked to it or, unlinked, with its name, and recalculates `amount_app` from the
+  new par. Adding an item links today's unlinked lines with its name. A rename
+  onto the name of one of today's unlinked lines is refused. (planned) A vendor
   rename updates that day's vendor names, the chef's included, that equal the old
   name ignoring case.
 - **A vendor with guide items can't be deleted**: that foreign key has no ON DELETE
@@ -338,8 +345,8 @@ Invariants the code relies on:
   per count. Checks reject a name, unit, vendor name or section that is empty or has
   whitespace at either end. `lib/order-merge.ts` trims the sheet's and the guide
   import's names, units and vendor names, turns a blank section into null, and
-  matches names ignoring case; (planned) the guide import and the sheet reading save
-  what it returns.
+  matches names ignoring case; the guide import saves what it returns, and (planned)
+  the sheet reading will too.
 - **(planned) Every count line has a guide item** until that item is deleted: review
   fixes a sheet name not in the guide to the right item, adds it to the guide, or
   removes it. The order list's Add item can also add a one-off for that day with no

@@ -8,6 +8,25 @@ export function orderAmount(par: number | null, count: number): number | null {
   return Math.max(0, Math.ceil(short));
 }
 
+// A guide item's bounds. Par is in the item's unit and held under PAR_LIMIT,
+// as guide_item_par in db/schema.ts does; the database doesn't limit the
+// text, so MAX_TEXT is held by the app.
+export const MAX_TEXT = 80;
+export const PAR_LIMIT = 1000000;
+
+// The units a chef picks from, with their plural; mirrors GuideRow's unit in
+// db/seed.ts. An item can have another unit, such as an imported one, which
+// reads the same for one or several.
+export const UNITS: Record<string, string> = {
+  case: "cases",
+  lb: "lb",
+  each: "each",
+  bunch: "bunches",
+  bag: "bags",
+  jar: "jars",
+  jug: "jugs",
+};
+
 export type GuideItem = {
   id: number;
   name: string;
