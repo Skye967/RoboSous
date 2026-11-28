@@ -1,8 +1,8 @@
 import { RestaurantLinks } from "./restaurant-links";
 
-// The sections' pills above the screen. The wrapper below stacks the screen
-// and turns into a row from lg (1024px wide), putting Dishes' and Recipes'
-// `list` (./shared.ts) beside their pane; its gap spaces them either way.
+// The sections' pills above the screen. The wrapper below stacks the screen,
+// on a tablet as on a phone, and its gap spaces Dishes' and Recipes' `list`
+// (./shared.ts) above their pane, which takes the full width.
 export default function RestaurantLayout({
   children,
 }: LayoutProps<"/restaurant">) {
@@ -17,9 +17,7 @@ export default function RestaurantLayout({
           <RestaurantLinks />
         </div>
       </nav>
-      <div className="flex min-w-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-7">
-        {children}
-      </div>
+      <div className="flex flex-1 flex-col gap-4">{children}</div>
     </div>
   );
 }

@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -8,16 +7,13 @@ import {
   Placeholder,
   caption,
   inContainer,
-  overline,
   quarters,
-  smallCaption,
 } from "@/app/(tabs)/shared";
 import { db } from "@/db";
 import { dish, dishComponent, recipe } from "@/db/schema";
 import { demoRestaurant, specialRecipes } from "@/lib/tonight";
-import { NewItem } from "../new-item";
-import { PickedPane } from "../picked-pane";
-import { list, listItem, pane } from "../shared";
+import { ItemList } from "../item-list";
+import { pane } from "../shared";
 import { ListPlaceholder } from "../list-placeholder";
 import { createRecipe } from "./actions";
 import { RecipeForm } from "./recipe-form";
@@ -100,32 +96,19 @@ async function Recipes({
 
   return (
     <>
-      <section aria-label="Recipes" className={list}>
-        <div className="flex items-center justify-between pb-2 pl-3">
-          <p className={overline}>Recipes</p>
-          <NewItem
-            create={createRecipe}
-            hrefPrefix="/restaurant/recipes?recipe="
-          />
-        </div>
-        {recipes.map((r) => (
-          <Link
-            key={r.id}
-            href={`/restaurant/recipes?recipe=${r.id}`}
-            aria-current={r.id === selected?.id ? "page" : undefined}
-            className={listItem}
-          >
-            <span className="font-semibold">{r.name}</span>
-            <span className={smallCaption}>
-              {summary(r, special.has(r.id))}
-            </span>
-          </Link>
-        ))}
-      </section>
-      <PickedPane
-        key={selected?.id}
-        scroll={asked !== undefined && selected?.id === asked}
-      >
+      <ItemList
+        label="Recipes"
+        items={recipes.map((r) => ({
+          id: r.id,
+          name: r.name,
+          summary: summary(r, special.has(r.id)),
+        }))}
+        picked={selected?.id}
+        hrefPrefix="/restaurant/recipes?recipe="
+        create={createRecipe}
+      />
+      {/* Keyed by the picked recipe, so its form's state starts fresh. */}
+      <div key={selected?.id} className={pane}>
         {selected ? (
           <RecipeForm
             saved={selected}
@@ -140,7 +123,7 @@ async function Recipes({
             <p className={caption}>No recipes yet. Add one with + New.</p>
           </>
         )}
-      </PickedPane>
+      </div>
     </>
   );
 }
