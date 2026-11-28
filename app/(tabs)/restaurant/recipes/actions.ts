@@ -25,11 +25,11 @@ import {
 const GONE = { error: "This recipe is gone." };
 
 // Count, Prep and Today's checklist read the active recipes and their
-// containers, and Setup's Dishes lists the recipes on each plate and the
+// containers, and Restaurant's Dishes lists the recipes on each plate and the
 // ones it can add, so every recipe change shows there too.
 function revalidateRecipes() {
-  revalidatePath("/setup/recipes");
-  revalidatePath("/setup/dishes");
+  revalidatePath("/restaurant/recipes");
+  revalidatePath("/restaurant/dishes");
   revalidatePath("/");
   revalidatePath("/count");
   revalidatePath("/prep");

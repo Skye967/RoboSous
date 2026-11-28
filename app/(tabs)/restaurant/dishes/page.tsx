@@ -19,13 +19,14 @@ import {
 } from "@/db/schema";
 import { demoRestaurant } from "@/lib/tonight";
 import { NewItem } from "../new-item";
+import { PickedPane } from "../picked-pane";
 import { byName, list, listItem, pane } from "../shared";
 import { createDish } from "./actions";
 import { DishForm } from "./dish-form";
 
-export default function SetupDishes({
+export default function RestaurantDishes({
   searchParams,
-}: PageProps<"/setup/dishes">) {
+}: PageProps<"/restaurant/dishes">) {
   return (
     <Suspense
       fallback={
@@ -47,7 +48,7 @@ const dishParam = z
 
 async function Dishes({
   searchParams,
-}: Pick<PageProps<"/setup/dishes">, "searchParams">) {
+}: Pick<PageProps<"/restaurant/dishes">, "searchParams">) {
   const { dish: asked } = dishParam.parse(await searchParams);
   const place = await demoRestaurant();
   if (!place) {
@@ -142,12 +143,12 @@ async function Dishes({
       <section aria-label="Dishes" className={list}>
         <div className="flex items-center justify-between pb-2 pl-3">
           <p className={overline}>Dishes</p>
-          <NewItem create={createDish} hrefPrefix="/setup/dishes?dish=" />
+          <NewItem create={createDish} hrefPrefix="/restaurant/dishes?dish=" />
         </div>
         {dishes.map((d) => (
           <Link
             key={d.id}
-            href={`/setup/dishes?dish=${d.id}`}
+            href={`/restaurant/dishes?dish=${d.id}`}
             aria-current={d.id === selected?.id ? "page" : undefined}
             className={listItem}
           >
@@ -161,10 +162,12 @@ async function Dishes({
           </Link>
         ))}
       </section>
-      <div className={pane}>
+      <PickedPane
+        key={selected?.id}
+        scroll={asked !== undefined && selected?.id === asked}
+      >
         {selected ? (
           <DishForm
-            key={selected.id}
             saved={selected}
             components={plate}
             addable={forecastRecipes}
@@ -183,7 +186,7 @@ async function Dishes({
             <p className={caption}>No dishes yet. Add one with + New.</p>
           </>
         )}
-      </div>
+      </PickedPane>
     </>
   );
 }

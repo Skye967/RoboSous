@@ -6,11 +6,11 @@ import { demoRestaurant } from "@/lib/tonight";
 import { pane } from "../shared";
 import { RestaurantForm } from "./restaurant-form";
 
-export default function SetupRestaurant() {
+export default function RestaurantSettings() {
   return (
     <div className={pane}>
       <header className="flex flex-col gap-1">
-        <p className={cn(overline, "text-primary-text")}>Restaurant</p>
+        <p className={cn(overline, "text-primary-text")}>Settings</p>
         <h1 className="font-heading text-3xl font-semibold tracking-tight">
           Restaurant settings
         </h1>

@@ -52,7 +52,7 @@ export async function saveRestaurant(
     return FAILED;
   }
 
-  revalidatePath("/setup/restaurant");
+  revalidatePath("/restaurant/settings");
   // Today and Adjust fetch tonight's weather by the zip. Once tonight's
   // service_forecast row holds its weather, that saved weather still wins, so
   // a new zip shows from the next night.

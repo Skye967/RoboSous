@@ -30,10 +30,10 @@ const POS_TAKEN = {
 // Recipes shows the dishes each recipe is on and which recipes are special,
 // Prep tags special recipes, and Sales names each line's dish.
 function revalidateDishes() {
-  revalidatePath("/setup/dishes");
-  revalidatePath("/setup/recipes");
+  revalidatePath("/restaurant/dishes");
+  revalidatePath("/restaurant/recipes");
   revalidatePath("/prep");
-  revalidatePath("/sales");
+  revalidatePath("/restaurant/sales");
 }
 
 // Adds a dish the chef then names and fills. A POS name can't be empty and

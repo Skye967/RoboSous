@@ -16,13 +16,14 @@ import { db } from "@/db";
 import { dish, dishComponent, recipe } from "@/db/schema";
 import { demoRestaurant, specialRecipes } from "@/lib/tonight";
 import { NewItem } from "../new-item";
+import { PickedPane } from "../picked-pane";
 import { list, listItem, pane } from "../shared";
 import { createRecipe } from "./actions";
 import { RecipeForm } from "./recipe-form";
 
-export default function SetupRecipes({
+export default function RestaurantRecipes({
   searchParams,
-}: PageProps<"/setup/recipes">) {
+}: PageProps<"/restaurant/recipes">) {
   return (
     <Suspense
       fallback={
@@ -44,7 +45,7 @@ const recipeParam = z
 
 async function Recipes({
   searchParams,
-}: Pick<PageProps<"/setup/recipes">, "searchParams">) {
+}: Pick<PageProps<"/restaurant/recipes">, "searchParams">) {
   const { recipe: asked } = recipeParam.parse(await searchParams);
   const place = await demoRestaurant();
   if (!place) {
@@ -98,12 +99,15 @@ async function Recipes({
       <section aria-label="Recipes" className={list}>
         <div className="flex items-center justify-between pb-2 pl-3">
           <p className={overline}>Recipes</p>
-          <NewItem create={createRecipe} hrefPrefix="/setup/recipes?recipe=" />
+          <NewItem
+            create={createRecipe}
+            hrefPrefix="/restaurant/recipes?recipe="
+          />
         </div>
         {recipes.map((r) => (
           <Link
             key={r.id}
-            href={`/setup/recipes?recipe=${r.id}`}
+            href={`/restaurant/recipes?recipe=${r.id}`}
             aria-current={r.id === selected?.id ? "page" : undefined}
             className={listItem}
           >
@@ -114,10 +118,12 @@ async function Recipes({
           </Link>
         ))}
       </section>
-      <div className={pane}>
+      <PickedPane
+        key={selected?.id}
+        scroll={asked !== undefined && selected?.id === asked}
+      >
         {selected ? (
           <RecipeForm
-            key={selected.id}
             saved={selected}
             special={special.has(selected.id)}
             usedIn={components.filter((c) => c.recipeId === selected.id)}
@@ -130,7 +136,7 @@ async function Recipes({
             <p className={caption}>No recipes yet. Add one with + New.</p>
           </>
         )}
-      </div>
+      </PickedPane>
     </>
   );
 }
