@@ -15,6 +15,7 @@ import { getTonight, specialRecipes } from "@/lib/tonight";
 import {
   NoRestaurant,
   Placeholder,
+  dateBar,
   caption,
   formatDay,
   overline,
@@ -27,7 +28,7 @@ export default function Prep() {
       <Suspense
         fallback={
           <>
-            <Title />
+            <Title loading />
             <Placeholder cards={["h-36", "h-32", "h-30"]} />
           </>
         }
@@ -38,11 +39,21 @@ export default function Prep() {
   );
 }
 
-// "Sat · Mar 14 · 212 covers" above the title, once tonight is read.
-function Title({ date, covers }: { date?: string; covers?: number | null }) {
+// "Sat · Mar 14 · 212 covers" above the title, once tonight is read, and a
+// bar in its place while it loads.
+function Title({
+  date,
+  covers,
+  loading,
+}: {
+  date?: string;
+  covers?: number | null;
+  loading?: boolean;
+}) {
   return (
     <header className="flex flex-col gap-1">
       <p className={cn(overline, "h-4 font-heading text-primary-text")}>
+        {loading && <span className={dateBar} />}
         {date &&
           [
             formatDay(date, { weekday: "short" }),

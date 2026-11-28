@@ -43,6 +43,19 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  /* `bone`'s sweep in app/(tabs)/shared.tsx. shadcn's `shimmer` clips to
+     text, so it can't draw a bar. The gradient is twice the bar's width and
+     moves its own width each loop, landing where it started. Each bar
+     repaints as it moves, for as long as a screen loads. */
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  @keyframes shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
 }
 
 /* The design's "accent" (terracotta) is shadcn's `--primary`. shadcn's

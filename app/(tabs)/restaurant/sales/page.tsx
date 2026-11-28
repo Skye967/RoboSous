@@ -13,6 +13,7 @@ import { demoRestaurant, tonightsDate } from "@/lib/tonight";
 import {
   NoRestaurant,
   Placeholder,
+  dateBar,
   formatDay,
   overline,
 } from "@/app/(tabs)/shared";
@@ -26,8 +27,18 @@ export default function Sales({
       <Suspense
         fallback={
           <>
-            <Header title="Sales" />
-            <Placeholder cards={["h-20", "h-56", "h-64", "h-96"]} />
+            <Header
+              title="Sales"
+              label={<span className={cn(dateBar, "mx-auto")} />}
+            />
+            <Placeholder
+              cards={[
+                "h-20 px-4 py-3",
+                "h-56",
+                { shape: "stat", className: "h-64" },
+                { shape: "rows", className: "h-96" },
+              ]}
+            />
           </>
         }
       >
@@ -204,7 +215,7 @@ function Header({
   later,
 }: {
   title: string;
-  label?: string;
+  label?: React.ReactNode;
   earlier?: string;
   later?: string;
 }) {

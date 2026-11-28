@@ -21,6 +21,7 @@ import { demoRestaurant } from "@/lib/tonight";
 import { NewItem } from "../new-item";
 import { PickedPane } from "../picked-pane";
 import { byName, list, listItem, pane } from "../shared";
+import { ListPlaceholder } from "../list-placeholder";
 import { createDish } from "./actions";
 import { DishForm } from "./dish-form";
 
@@ -30,9 +31,12 @@ export default function RestaurantDishes({
   return (
     <Suspense
       fallback={
-        <div className={pane}>
-          <Placeholder cards={["h-80", "h-64"]} />
-        </div>
+        <>
+          <ListPlaceholder />
+          <div className={pane}>
+            <Placeholder cards={["h-80", "h-64"]} />
+          </div>
+        </>
       }
     >
       <Dishes searchParams={searchParams} />

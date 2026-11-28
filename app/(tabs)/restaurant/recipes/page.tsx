@@ -18,6 +18,7 @@ import { demoRestaurant, specialRecipes } from "@/lib/tonight";
 import { NewItem } from "../new-item";
 import { PickedPane } from "../picked-pane";
 import { list, listItem, pane } from "../shared";
+import { ListPlaceholder } from "../list-placeholder";
 import { createRecipe } from "./actions";
 import { RecipeForm } from "./recipe-form";
 
@@ -27,9 +28,12 @@ export default function RestaurantRecipes({
   return (
     <Suspense
       fallback={
-        <div className={pane}>
-          <Placeholder cards={["h-96", "h-80"]} />
-        </div>
+        <>
+          <ListPlaceholder />
+          <div className={pane}>
+            <Placeholder cards={["h-96", "h-80"]} />
+          </div>
+        </>
       }
     >
       <Recipes searchParams={searchParams} />
