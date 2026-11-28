@@ -2,7 +2,14 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { cn } from "cn";
 import { appWeather, getTonight, tonightsDate } from "@/lib/tonight";
-import { NoRestaurant, Placeholder, formatDay, overline } from "../shared";
+import {
+  NoRestaurant,
+  Placeholder,
+  bone,
+  dateBar,
+  formatDay,
+  overline,
+} from "../shared";
 import { AdjustForm } from "./adjust-form";
 
 export default function Adjust() {
@@ -15,7 +22,7 @@ export default function Adjust() {
         >
           ← Today
         </Link>
-        <Suspense fallback={<p className="h-4" />}>
+        <Suspense fallback={<div className={dateBar} />}>
           <NightLabel />
         </Suspense>
         <h1 className="font-heading text-3xl font-semibold tracking-tight">
@@ -23,7 +30,19 @@ export default function Adjust() {
         </h1>
       </header>
       <Suspense
-        fallback={<Placeholder cards={["h-18", "h-44", "h-40", "h-52"]} />}
+        fallback={
+          <>
+            {/* The covers box above the steppers, a tinted block, not a card,
+                so `bone` takes its tint. */}
+            <div
+              className={cn(
+                bone,
+                "h-18 rounded-xl bg-primary-tint from-primary-tint via-background to-primary-tint",
+              )}
+            />
+            <Placeholder cards={["h-44", "h-40", "h-52"]} />
+          </>
+        }
       >
         <Tonight />
       </Suspense>

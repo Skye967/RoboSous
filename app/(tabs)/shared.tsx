@@ -276,12 +276,63 @@ export function CsvPicker({
   );
 }
 
-// Empty cards standing in while a screen loads, one per height class.
-export function Placeholder({ cards }: { cards: string[] }) {
-  return cards.map((height) => (
-    <div key={height} className={cn(card, height)} />
-  ));
+// A grey bar standing in for text while it loads, sized where used. `border`,
+// not `muted`, so it shows on the page's background as well as on a card.
+// With reduced motion it is a flat bar.
+export const bone =
+  "animate-shimmer rounded-full bg-border bg-linear-to-r from-border via-muted to-border bg-size-[200%_100%] motion-reduce:animate-none motion-reduce:bg-none";
+// A bar for the date line above a screen's title, in the overline's 16px.
+export const dateBar = cn(bone, "block h-4 w-44");
+
+type Shape = "lines" | "rows" | "stat";
+
+// Skeleton cards standing in while a screen loads, one per card the screen
+// shows, a string for a lines card. className holds the card's height, close
+// to the loaded card's, and any padding it has in place of `card`'s.
+//
+// A card too short for all its bars would cut the last one to a sliver. The
+// bars wrap into a second column instead, pushed a full width over and
+// clipped, so a bar that doesn't fit is left out whole. That needs the card's
+// fixed height: with only a min-h-*, the card grows to fit every bar.
+export function Placeholder({
+  cards,
+}: {
+  cards: readonly (string | { shape: Shape; className: string })[];
+}) {
+  return cards.map((c, i) => {
+    const { shape, className } =
+      typeof c === "string" ? { shape: "lines" as const, className: c } : c;
+    return (
+      <div key={i} aria-hidden="true" className={cn(card, className)}>
+        <div className="flex min-h-0 flex-1 flex-col flex-wrap gap-x-[100%] gap-y-3 overflow-hidden">
+          <div className={cn(bone, "h-3 w-1/3")} />
+          {SHAPES[shape]}
+        </div>
+      </div>
+    );
+  });
 }
+
+const SHAPES: Record<Shape, React.ReactNode> = {
+  lines: ["w-full", "w-5/6", "w-2/3"].map((width) => (
+    <div key={width} className={cn(bone, "h-4", width)} />
+  )),
+  rows: [0, 1, 2, 3, 4, 5].map((i) => (
+    <div
+      key={i}
+      className="flex w-full items-center justify-between gap-3 py-2"
+    >
+      <div className={cn(bone, "h-4 w-2/5")} />
+      <div className={cn(bone, "h-9 w-24 rounded-xl")} />
+    </div>
+  )),
+  stat: (
+    <>
+      <div className={cn(bone, "h-10 w-1/2 rounded-xl")} />
+      <div className={cn(bone, "h-3 w-3/4")} />
+    </>
+  ),
+};
 
 // The value with − and + either side. Leaving out onFewer or onMore is how
 // counts stop at 0 and at a cap. spoken, when set, is announced in place of the

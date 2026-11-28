@@ -6,6 +6,7 @@ import { cn } from "cn";
 import {
   NoRestaurant,
   Placeholder,
+  bone,
   caption,
   overline,
 } from "@/app/(tabs)/shared";
@@ -24,7 +25,23 @@ export default function OrderGuide() {
           Order guide
         </h1>
       </header>
-      <Suspense fallback={<Placeholder cards={["h-12", "h-96"]} />}>
+      <Suspense
+        fallback={
+          <>
+            {/* Guide's count line, its Import and Add item buttons, then
+                GuideList's search field and list. */}
+            <div className="-mt-2 flex h-5 items-center">
+              <div className={cn(bone, "h-3 w-36")} />
+            </div>
+            <div className="flex gap-2">
+              <div className={cn(bone, "h-12 flex-1 rounded-xl")} />
+              <div className={cn(bone, "h-12 flex-1 rounded-xl")} />
+            </div>
+            <div className={cn(bone, "h-12 rounded-xl")} />
+            <Placeholder cards={[{ shape: "rows", className: "h-96" }]} />
+          </>
+        }
+      >
         <Guide />
       </Suspense>
     </div>
