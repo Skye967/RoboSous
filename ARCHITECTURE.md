@@ -9,9 +9,8 @@ inline (planned) marks the rest of its bullet or paragraph.
 A Next.js 16 App Router app with two tools: prep, which forecasts tonight's covers and
 what to prep, and order, which turns the nightly inventory count into an order list.
 `app/layout.tsx` loads the fonts and sets the viewport. Prep's tabs and the order tool
-each have a folder and a phone layout that renders `TabBar` from
-`components/tab-bar.tsx`, which picks the tool's tabs by its `tool` prop; prep's Setup
-(`app/setup`) has its own tablet layout without one.
+each have a folder and a layout that renders `TabBar` from
+`components/tab-bar.tsx`, which picks the tool's tabs by its `tool` prop.
 
 The order tool lives in `app/order`: Today (`/order`), Count (`/order/count`), Order
 (`/order/list`) and Guide (`/order/guide`); Today and Order are placeholder titles
@@ -52,21 +51,29 @@ are served only through `app/order/count/photo/route.ts`, which reads a url from
 store only if one of the restaurant's counts holds it. The screen and the actions read
 the day's count through `dayCount` and `dayPhotos` in `app/order/count/count.ts`.
 
-The prep tool's tablet Setup lives in `app/setup`, whose layout puts its sections in a
-nav beside the screen, stacked on narrow screens, with a link back to Today and no tab
-bar. Each section's screen pads itself with `pane` from `app/setup/shared.ts`, and its
-text fields use `TextField` (`app/setup/text-field.tsx`), saved on blur or Enter when
-they changed, and its on/off rows `Toggle` (`app/setup/toggle.tsx`). Dishes and Recipes
-list their items beside the picked one (`list` in `app/setup/shared.ts`), and their "+
-New" (`NewItem`, `app/setup/new-item.tsx`) adds one with the Server Action it is given
-and opens it.
+The prep tool's Restaurant tab lives in `app/(tabs)/restaurant`, under the prep tab
+bar, which lights Restaurant on all of its sections. Its layout puts the sections,
+Sales, Dishes, Recipes and Settings (`restaurant-links.tsx`), as pills above the
+screen: sharing the row on a phone, each its own width from `md`. `/restaurant`
+opens Sales. Dishes, Recipes and Settings lay their screens out with `pane` from
+`app/(tabs)/restaurant/shared.ts`, their text fields use `TextField`
+(`app/(tabs)/restaurant/text-field.tsx`), saved on blur or Enter when they changed, and
+their on/off rows `Toggle` (`app/(tabs)/restaurant/toggle.tsx`). Dishes and Recipes list
+their items above the picked one's form, on a tablet as on a phone, the form taking the
+full width (`ItemList`, `app/(tabs)/restaurant/item-list.tsx`). The list starts closed,
+one bar naming the picked item; tapping it opens every item, and picking one, or adding
+one, closes it on that item's form. Its "+ New" (`NewItem`,
+`app/(tabs)/restaurant/new-item.tsx`), on the bar and alone there while nothing is made,
+adds one with the Server Action it is given and opens it. `/restaurant`, `/sales`,
+and `/setup` with its Dishes, Recipes and Restaurant pages forward through `redirects`
+in `next.config.ts`, keeping the query.
 
-Dishes (`/setup/dishes`, which `/setup` opens) shows the dish picked with `?dish=<id>`,
+Dishes (`/restaurant/dishes`) shows the dish picked with `?dish=<id>`,
 else the first. "+ New" adds one with `createDish`, named "New dish", or the next free
 "New dish N", since a POS name can't be empty and is unique among dishes on the menu.
 The name and POS name save as text fields; On the menu, Special, a special's nightly
 estimate and the recipes on the plate save per tap, as on Count, through `saveDish`,
-`saveComponent` and `removeComponent` in `app/setup/dishes/actions.ts`. A POS name, or
+`saveComponent` and `removeComponent` in `app/(tabs)/restaurant/dishes/actions.ts`. A POS name, or
 switching a dish back on, that `dish_pos_name` refuses gets its own message. Under the
 POS name, a chip finds the last recorded night's line by that name and says how many
 sold when it is linked to this dish, whose sales the forecast reads; a line linked to no
@@ -75,13 +82,13 @@ the dish under another name shows its count and that name, flagging the mismatch
 revalidates Dishes for it. Add a recipe lists the active forecast recipes, each at one
 serving per plate, stepping by halves. Taking a special off the menu offers to switch
 off its active recipes no other dish on the menu uses, with `switchOffRecipes` in
-`app/setup/recipes/actions.ts`, and switching it back on switches its plate's recipes
-back on in the same save. Dish saves revalidate both Setup lists, Prep, whose Special
+`app/(tabs)/restaurant/recipes/actions.ts`, and switching it back on switches its plate's recipes
+back on in the same save. Dish saves revalidate both Restaurant lists, Prep, whose Special
 tag reads the dishes, and Sales, which names each line's dish; recipes switched back on
 revalidate Today and Count too.
 
-Recipes (`/setup/recipes`) lists every recipe beside the picked one, `?recipe=<id>`,
-else the first, and adds one with `createRecipe`. The name saves like any text field;
+Recipes (`/restaurant/recipes`) shows the recipe picked with `?recipe=<id>`, else the
+first, and adds one with `createRecipe`. The name saves like any text field;
 the container, the numbers and In use save per tap, as on Count, through `saveRecipe`,
 which saves only the fields sent and leaves which amounts a type allows to the
 `recipe_kind` and `recipe_amounts` checks. Moving to or from Each starts the container
@@ -91,8 +98,8 @@ starts the new type's amounts (par keeps a forecast minimum, else twice the batc
 forecast starts at 12 servings per container, one per piece in Each) and, switching to
 par, deletes the recipe's dish components in the same transaction. The container and
 amounts can't be tapped while it saves. Every recipe save revalidates Today, Count and
-Prep, which read the active recipes, and Setup's Dishes. Restaurant
-(`/setup/restaurant`) edits the restaurant's name, zip and seats, read through
+Prep, which read the active recipes, and Restaurant's Dishes. Settings
+(`/restaurant/settings`) edits the restaurant's name, zip and seats, read through
 `demoRestaurant`. Name and zip save as text fields, seats per tap, each with the
 `saveRestaurant` Server Action beside it, which saves only the fields sent and keeps the
 zip in plain 5-digit form. A zip change revalidates Today and Adjust, whose weather is
@@ -100,7 +107,7 @@ fetched by it; once tonight's row holds its weather, that saved weather keeps wi
 so a new zip shows from the next night. Breakfast and Lunch show as Coming soon; dinner
 is the only service.
 
-The prep tool's phone screens Today (`/`), Prep, Count and Sales sit in the
+The prep tool's screens Today (`/`), Count, Prep and Restaurant sit in the
 `app/(tabs)` route group, whose layout adds the prep tab bar. Today shows tonight's
 covers, weather and morning checklist, and links to Adjust (`/adjust`, in the same
 group, with Today lit in the tab bar), where the chef edits tonight's bookings,
@@ -137,7 +144,7 @@ Dishes included) was saved after the list was last built (comparing
 active recipe has no line, Prep says so and sends the chef to Count to update
 it, or first to Adjust when tonight's covers aren't set. Any save that starts
 after the build does counts, even one that changes nothing. Counts are in the
-recipe's container, so changing it in Setup clears the recipe's count for tonight:
+recipe's container, so changing it in Restaurant's Recipes clears the recipe's count for tonight:
 Count asks for it again, and the list shows out of date. Before a list
 exists, Prep sends the chef to Count to build it, or first to Adjust when
 tonight's covers aren't set. Once the list exists, Prep's "Print prep sheet"
@@ -147,7 +154,7 @@ letter-size sheet of the same lines shows instead (`PrintSheet` in
 the time printing started and marked when the list is out of date. On Count, a
 build that fails after the chef has left shows no message on return; the next tap
 shows it if the cause remains.
-Sales (`/sales`) shows one recorded night, the latest unless `?night=yyyy-mm-dd`
+Sales (`/restaurant/sales`) shows one recorded night, the latest unless `?night=yyyy-mm-dd`
 picks another, with arrows to the recorded nights either side. Its Import CSV
 sends the picked file, up to 900 KB, to the `importSales` Server Action beside
 it, which reads it; when the file would replace numbers the chef changed on its
@@ -179,7 +186,7 @@ their migrations in `drizzle/`.
 The app connects through `db/index.ts`, on Neon's pooled `DATABASE_URL`, and imports
 `server-only`. `lib/tonight.ts` reads tonight for prep Today, Adjust, Count and Prep;
 `app/(tabs)/error.tsx` stands in for a prep tab's screen that fails to load, and
-`app/setup/error.tsx` shows it in Setup's `pane`. The
+`app/(tabs)/restaurant/error.tsx` shows it under the Restaurant pills. The
 restaurant's time zone is `TIME_ZONE` in `lib/time-zone.ts`: it sets tonight's date
 (`tonightsDate` in `lib/tonight.ts`) for prep Today, Adjust, Count and Prep, and the
 date `saveTonight`, `saveCount`, `buildPrepList` and `savePrepItem` check against,
@@ -193,7 +200,7 @@ and guide merging in `lib/order-merge.ts`, each tested beside it. The seed's ord
 history ends the business day before `businessDate`'s. `lib/weather.ts` fetches a
 night's weather from Open-Meteo, also tested beside it with the network stubbed.
 `uniqueViolation` in `lib/db-errors.ts` names the unique index a failed write broke,
-so the order guide's and Setup Dishes' Server Actions can tell a taken name from a
+so the order guide's and Restaurant Dishes' Server Actions can tell a taken name from a
 failed save.
 
 ## Shape of the app
@@ -202,8 +209,8 @@ One Next.js app holds two tools, prep and order. They share one design and the r
 below for reading and saving data, and their data sits in one database.
 
 The prep tool serves three things: phone screens for the daily routine (Today,
-Adjust, Count, Prep, Sales), a printable prep sheet, and tablet screens for Setup
-(Dishes, Recipes and Restaurant), with data flowing like this:
+Adjust, Count, Prep), a printable prep sheet, and the Restaurant tab (Sales, Dishes,
+Recipes and Settings), laid out for phone and tablet, with data flowing like this:
 
 ```
 POS CSV ─┐                      ┌─ Today / Adjust   (covers forecast)
@@ -217,7 +224,7 @@ ignoring case: `date` (yyyy-mm-dd or m/d/yyyy), `item`, `qty`, `covers` (repeate
 each row of a night) and optional `reservations`. Other columns are kept in the raw
 report. A file with any bad row is refused whole, naming the row as a
 spreadsheet numbers it. A row with more or fewer cells than the header is read
-as it is, and blank rows are skipped. Sales and Setup read and write the first
+as it is, and blank rows are skipped. The Restaurant sections read and write the first
 restaurant, through `demoRestaurant` in `lib/tonight.ts`.
 
 (planned) The order tool's phone screens (Today, Count, Order, Guide) turn a photo of
@@ -258,7 +265,7 @@ item to the count's restaurant; the database doesn't enforce any of these.
 
 | Group                     | Tables                                                     |
 | ------------------------- | ---------------------------------------------------------- |
-| Setup, set once           | `restaurant`, `dish`, `recipe`, `dish_component`           |
+| Restaurant, set once      | `restaurant`, `dish`, `recipe`, `dish_component`           |
 | Anticipated, each morning | `service_forecast`, `item_count`, `prep_list`, `prep_item` |
 | Recorded, after service   | `service_record`, `dish_sale`                              |
 | Order guide, set once     | `vendor`, `guide_item`                                     |
@@ -333,7 +340,7 @@ Invariants the code relies on:
   at either end. The import trims POS names, sums a file's lines that repeat one
   ignoring case, and matches them to active dishes ignoring case; a re-import keeps
   the `dish_id` of a POS name already on that night, ignoring case. Saving a dish's
-  POS name in Setup, or switching it back on, links that name's lines with no
+  POS name in Restaurant's Dishes, or switching it back on, links that name's lines with no
   `dish_id` on every night, as the import would. A linked line keeps its dish after
   the dish's POS name changes, so its history carries over; a dish that later takes
   the old name gets only lines no dish has.
@@ -345,7 +352,7 @@ Invariants the code relies on:
   only when the new export has them. It refuses a night whose new
   covers would fall below reservations it keeps.
 - **A recipe or dish a night references can't be deleted**: those foreign keys have no
-  ON DELETE action. Setup switches a recipe or dish off with `active` instead.
+  ON DELETE action. Restaurant's Dishes and Recipes switch a recipe or dish off with `active` instead.
 - **A guide item can be deleted; past days keep it.** `count_line` copies the item's
   name and unit, and `order_line` also its vendor's name and par, so a past day keeps
   them after the item is edited or deleted; their `guide_item_id` is set null on
@@ -432,7 +439,7 @@ for past nights (`actualWeather`), in °F and the zip's local time.
   the zip's time zone, because the archive fills today's later hours with forecast
   values and rejects future dates; it skips malformed dates too. The
   archive's most recent days are model analysis that Open-Meteo may revise.
-- Setup saves the zip in plain 5-digit form. (planned) It also stores the geocoder's
+- Settings saves the zip in plain 5-digit form. (planned) It also stores the geocoder's
   coordinates and time zone on `restaurant`; the weather functions then take those
   instead of the zip, and prep Today reads its time zone from there rather than
   `TIME_ZONE`.
@@ -459,7 +466,7 @@ for past nights (`actualWeather`), in °F and the zip's local time.
   from `savedCovers` in `lib/covers.ts` (the forecast as if no covers were saved),
   which the seed also uses for the forecasts it saves. It refuses a page rendered for
   another date. A failed save, or a request that never reaches the server, leaves the
-  form and its edits on screen with an error. After a save it revalidates `/`, `/prep` and `/sales`,
+  form and its edits on screen with an error. After a save it revalidates `/`, `/prep` and `/restaurant/sales`,
   so a Today, Prep or Sales already visited isn't shown stale, and the form steps back to the Today that
   opened it (found through the browser's Navigation API), or replaces Adjust with
   Today when Adjust wasn't opened from Today, that Today is from an earlier page

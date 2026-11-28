@@ -26,7 +26,7 @@ import {
   resetButton,
   smallCaption,
   withError,
-} from "../shared";
+} from "@/app/(tabs)/shared";
 import { AccuracyCard } from "./accuracy";
 import { importSales, saveSale } from "./actions";
 
@@ -111,7 +111,7 @@ export function ImportCard({
         });
         if (latest !== date) {
           setOpened(latest);
-          router.push(`/sales?night=${latest}`);
+          router.push(`/restaurant/sales?night=${latest}`);
         }
       }
     });

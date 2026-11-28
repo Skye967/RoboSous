@@ -15,27 +15,37 @@ import {
   NoRestaurant,
   Placeholder,
   WeatherCredit,
+  dateBar,
   caption,
   card,
   formatDay,
   overline,
 } from "./shared";
 
-// The covers and weather cards' heights while they load.
-const FORECAST_CARDS = ["h-72", "h-32"];
+// The covers and weather cards' shapes and heights while they load.
+const FORECAST_CARDS = [
+  { shape: "stat", className: "h-72" },
+  { shape: "stat", className: "h-32" },
+] as const;
 
 export default function Today() {
   return (
     <div className="flex flex-1 flex-col gap-3.5">
       <header className="flex flex-col gap-1">
-        <Suspense fallback={<p className="h-4" />}>
+        <Suspense fallback={<div className={dateBar} />}>
           <TonightsDate />
         </Suspense>
         <h1 className="font-heading text-3xl font-semibold tracking-tight">
           Good morning, Chef
         </h1>
       </header>
-      <Suspense fallback={<Placeholder cards={[...FORECAST_CARDS, "h-52"]} />}>
+      <Suspense
+        fallback={
+          <Placeholder
+            cards={[...FORECAST_CARDS, { shape: "rows", className: "h-52" }]}
+          />
+        }
+      >
         <Tonight />
       </Suspense>
     </div>

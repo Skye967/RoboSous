@@ -1,14 +1,7 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { and, asc, eq, max } from "drizzle-orm";
 import { z } from "zod";
-import {
-  NoRestaurant,
-  Placeholder,
-  caption,
-  overline,
-  smallCaption,
-} from "@/app/(tabs)/shared";
+import { NoRestaurant, Placeholder, caption } from "@/app/(tabs)/shared";
 import { db } from "@/db";
 import {
   dish,
@@ -18,20 +11,24 @@ import {
   serviceRecord,
 } from "@/db/schema";
 import { demoRestaurant } from "@/lib/tonight";
-import { NewItem } from "../new-item";
-import { byName, list, listItem, pane } from "../shared";
+import { ItemList } from "../item-list";
+import { byName, pane } from "../shared";
+import { ListPlaceholder } from "../list-placeholder";
 import { createDish } from "./actions";
 import { DishForm } from "./dish-form";
 
-export default function SetupDishes({
+export default function RestaurantDishes({
   searchParams,
-}: PageProps<"/setup/dishes">) {
+}: PageProps<"/restaurant/dishes">) {
   return (
     <Suspense
       fallback={
-        <div className={pane}>
-          <Placeholder cards={["h-80", "h-64"]} />
-        </div>
+        <>
+          <ListPlaceholder />
+          <div className={pane}>
+            <Placeholder cards={["h-80", "h-64"]} />
+          </div>
+        </>
       }
     >
       <Dishes searchParams={searchParams} />
@@ -47,7 +44,7 @@ const dishParam = z
 
 async function Dishes({
   searchParams,
-}: Pick<PageProps<"/setup/dishes">, "searchParams">) {
+}: Pick<PageProps<"/restaurant/dishes">, "searchParams">) {
   const { dish: asked } = dishParam.parse(await searchParams);
   const place = await demoRestaurant();
   if (!place) {
@@ -139,32 +136,24 @@ async function Dishes({
 
   return (
     <>
-      <section aria-label="Dishes" className={list}>
-        <div className="flex items-center justify-between pb-2 pl-3">
-          <p className={overline}>Dishes</p>
-          <NewItem create={createDish} hrefPrefix="/setup/dishes?dish=" />
-        </div>
-        {dishes.map((d) => (
-          <Link
-            key={d.id}
-            href={`/setup/dishes?dish=${d.id}`}
-            aria-current={d.id === selected?.id ? "page" : undefined}
-            className={listItem}
-          >
-            <span className="font-semibold">{d.name}</span>
-            <span className={smallCaption}>
-              {summary(
-                d,
-                byDish.get(d.id)?.filter((c) => c.active).length ?? 0,
-              )}
-            </span>
-          </Link>
-        ))}
-      </section>
-      <div className={pane}>
+      <ItemList
+        label="Dishes"
+        items={dishes.map((d) => ({
+          id: d.id,
+          name: d.name,
+          summary: summary(
+            d,
+            byDish.get(d.id)?.filter((c) => c.active).length ?? 0,
+          ),
+        }))}
+        picked={selected?.id}
+        hrefPrefix="/restaurant/dishes?dish="
+        create={createDish}
+      />
+      {/* Keyed by the picked dish, so its form's state starts fresh. */}
+      <div key={selected?.id} className={pane}>
         {selected ? (
           <DishForm
-            key={selected.id}
             saved={selected}
             components={plate}
             addable={forecastRecipes}

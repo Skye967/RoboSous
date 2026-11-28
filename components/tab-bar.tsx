@@ -6,10 +6,10 @@ import { useSelectedLayoutSegments } from "next/navigation";
 import {
   BookIcon,
   CalendarIcon,
-  ChartColumnIcon,
   ClipboardListIcon,
   ListChecksIcon,
   ShoppingCartIcon,
+  StoreIcon,
 } from "lucide-react";
 import { cn } from "cn";
 
@@ -21,14 +21,21 @@ import { cn } from "cn";
 const TABS = {
   prep: [
     { segment: null, href: "/", label: "Today", icon: CalendarIcon },
-    { segment: "prep", href: "/prep", label: "Prep", icon: ListChecksIcon },
     {
       segment: "count",
       href: "/count",
       label: "Count",
       icon: ClipboardListIcon,
     },
-    { segment: "sales", href: "/sales", label: "Sales", icon: ChartColumnIcon },
+    { segment: "prep", href: "/prep", label: "Prep", icon: ListChecksIcon },
+    // Straight to Sales, the section /restaurant opens, without its redirect
+    // (next.config.ts).
+    {
+      segment: "restaurant",
+      href: "/restaurant/sales",
+      label: "Restaurant",
+      icon: StoreIcon,
+    },
   ],
   order: [
     { segment: null, href: "/order", label: "Today", icon: CalendarIcon },
@@ -102,6 +109,9 @@ function Tabs({
             className={cn(
               "flex min-h-14 flex-1 flex-col items-center gap-1 text-[15px] font-medium",
               active ? "text-primary-text" : "text-muted-foreground",
+              // The longest label, which outgrows a quarter of the narrowest
+              // phones and would widen its tab past the others.
+              segment === "restaurant" && "max-[359px]:text-[13px]",
             )}
           >
             <span

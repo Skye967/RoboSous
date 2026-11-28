@@ -42,7 +42,7 @@ export function activeDishes(restaurantId: number) {
 
 // The ids of the special recipes: those on an active dish whose active dishes
 // are all specials. A recipe on no active dish, such as a par recipe, isn't
-// special. Prep's Special tag and Setup's Recipes read it.
+// special. Prep's Special tag and Restaurant's Recipes read it.
 export async function specialRecipes(restaurantId: number) {
   const rows = await db
     .select({ recipeId: dishComponent.recipeId })
@@ -56,7 +56,7 @@ export async function specialRecipes(restaurantId: number) {
   return new Set(rows.map((r) => r.recipeId));
 }
 
-// The restaurant Sales and Setup read and write. The MVP runs one demo
+// The restaurant the Restaurant sections read and write. The MVP runs one demo
 // restaurant, the first, which getTonight also picks (by its own joined
 // query). Null before there is one.
 export async function demoRestaurant() {

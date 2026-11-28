@@ -356,7 +356,7 @@ export const serviceRecord = pgTable(
 // so it can be matched later. A report that repeats a POS name has to be
 // summed into one line first. A re-import must keep the dish_id of a POS name
 // already on that night and match only lines without one, so a switched-off
-// dish keeps its sales. Setup's saveDish links that name's lines without one,
+// dish keeps its sales. Restaurant's saveDish links that name's lines without one,
 // on every night, when a dish takes the POS name or is switched back on. A
 // linked line keeps its dish after the dish's POS name changes, so its
 // history carries over.

@@ -3,8 +3,8 @@
 import { Button } from "@/components/ui/button";
 
 // Shown in place of a tab's screen when it fails to load, such as when the
-// database is unreachable; the layout around it stays: the tab bar, or
-// Setup's nav. retry() fetches the screen again.
+// database is unreachable; the layout around it stays: the tab bar, and on a
+// Restaurant section its pills. retry() fetches the screen again.
 export default function TabError({ retry }: { retry: () => void }) {
   return (
     <div className="flex flex-1 flex-col gap-4">

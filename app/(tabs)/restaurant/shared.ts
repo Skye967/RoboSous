@@ -1,15 +1,10 @@
-// The padding around a Setup screen's content, beside the nav and, on
-// Dishes and Recipes, the list. The bottom pads the safe-area inset, since
-// Setup has no tab bar.
-export const pane =
-  "flex min-w-0 flex-1 flex-col gap-4 px-7 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]";
+// The screen of Dishes, Recipes and Settings. The tabs layout pads it and the
+// Restaurant layout spaces it from Dishes' and Recipes' list.
+export const pane = "flex flex-1 flex-col gap-4";
 
-// A list beside the pane, and each line in it, the picked one marked by
-// aria-current.
-export const list =
-  "flex shrink-0 flex-col gap-1 border-b px-3 py-6 lg:w-68 lg:border-r lg:border-b-0 lg:pb-[max(1.5rem,env(safe-area-inset-bottom))]";
-export const listItem =
-  "flex min-h-14 flex-col justify-center gap-0.5 rounded-xl px-3 py-2 aria-[current=page]:bg-primary-tint aria-[current=page]:text-primary-text-strong";
+// Dishes' and Recipes' list above the pane: `ItemList`'s bar, and its items
+// when open.
+export const list = "flex shrink-0 flex-col gap-1 border-b pb-3";
 
 export function servingsUnit(n: number) {
   return n === 1 ? "serving" : "servings";
@@ -38,8 +33,8 @@ export function names(list: string[]) {
     : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
 }
 
-// What Setup's Server Actions return: null when saved, else the message to
-// show.
+// What Dishes', Recipes' and Settings' Server Actions return: null when
+// saved, else the message to show.
 export type Result = { error: string } | null;
 
 export const FAILED = { error: "Couldn't save. Try again." };
