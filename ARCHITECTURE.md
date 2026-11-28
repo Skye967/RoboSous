@@ -14,8 +14,8 @@ each have a folder and a phone layout that renders `TabBar` from
 (`app/setup`) has its own tablet layout without one.
 
 The order tool lives in `app/order`: Today (`/order`), Count (`/order/count`), Order
-(`/order/list`) and Guide (`/order/guide`); Today, Count and Order are placeholder
-titles so far. The switcher at the top of order Today (`app/order/tool-switcher.tsx`)
+(`/order/list`) and Guide (`/order/guide`); Today and Order are placeholder titles
+so far. The switcher at the top of order Today (`app/order/tool-switcher.tsx`)
 opens a sheet linking to both tools. (planned) Prep Today gets the same switcher.
 
 Guide lists the order guide by vendor with a search, read through `demoRestaurant`.
@@ -32,6 +32,25 @@ in the guide stay as they are. Guide, Import and `importGuide` read the guide
 through `guideItems` in `app/order/guide/guide.ts`.
 `TabBar` reads the selected segment inside `<Suspense>`, since a dynamic segment such
 as `[id]` isn't known until the request.
+
+Count opens Take inventory (`app/order/count/take-inventory.tsx`): the chef
+photographs or uploads the count sheet a page at a time, and each page saves as it's
+picked. The phone redraws a photo as a JPEG at most 2400px on its long side, so it
+fits the Server Action body limit in `next.config.ts`; a PDF goes as it is, up to
+`MAX_PAGE_BYTES` in `lib/order.ts`. `addPage` and `retakePage` in
+`app/order/count/actions.ts` store the page in the private Vercel Blob store and keep
+its blob url in today's `inventory_count.photos`, in page order, starting today's
+count as a draft with the first page; `removePage` takes a page's url out and deletes
+its blob. Each page has an id made on the phone and is stored under it, so a page sent
+again after a lost reply isn't added twice. A page that doesn't save because the
+connection or server failed, or that has no reply within a minute, stays on the screen
+with Retry, along with any picked after it, so pages save in the sheet's order; they
+are lost if the app reloads. A page picked on a screen left open past 4am waits the same
+way, and Retry adds it to the new day's count. One refused for good, as on a full
+count, is dropped with its message, and a failed retake keeps the old page. The photos
+are served only through `app/order/count/photo/route.ts`, which reads a url from the
+store only if one of the restaurant's counts holds it. The screen and the actions read
+the day's count through `dayCount` and `dayPhotos` in `app/order/count/count.ts`.
 
 The prep tool's tablet Setup lives in `app/setup`, whose layout puts its sections in a
 nav beside the screen, stacked on narrow screens, with a link back to Today and no tab

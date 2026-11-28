@@ -1,7 +1,27 @@
-export default function TakeInventory() {
+import { Suspense } from "react";
+import { io } from "next/cache";
+import { NoRestaurant, Placeholder } from "@/app/(tabs)/shared";
+import { businessDate } from "@/lib/business-date";
+import { TIME_ZONE } from "@/lib/time-zone";
+import { demoRestaurant } from "@/lib/tonight";
+import { dayPhotos } from "./count";
+import { TakeInventory } from "./take-inventory";
+
+export default function Count() {
   return (
-    <h1 className="font-heading text-3xl font-semibold tracking-tight">
-      Take inventory
-    </h1>
+    <Suspense fallback={<Placeholder cards={["h-22", "h-24", "h-48"]} />}>
+      <Loaded />
+    </Suspense>
   );
+}
+
+async function Loaded() {
+  // Keeps the clock and the database out of the build's prerender, so they
+  // wait for a request.
+  await io();
+  const place = await demoRestaurant();
+  if (!place) return <NoRestaurant to="take inventory" />;
+  const date = businessDate(new Date(), TIME_ZONE);
+  const photos = await dayPhotos(place.id, date);
+  return <TakeInventory date={date} photos={photos} />;
 }
