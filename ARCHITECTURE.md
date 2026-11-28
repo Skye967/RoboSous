@@ -40,11 +40,12 @@ opens Sales. Dishes, Recipes and Settings lay their screens out with `pane` from
 `app/(tabs)/restaurant/shared.ts`, their text fields use `TextField`
 (`app/(tabs)/restaurant/text-field.tsx`), saved on blur or Enter when they changed, and
 their on/off rows `Toggle` (`app/(tabs)/restaurant/toggle.tsx`). Dishes and Recipes list
-their items above the picked one, beside it from `lg` (1024px wide) (`list` in
-`app/(tabs)/restaurant/shared.ts`), and their "+ New" (`NewItem`,
-`app/(tabs)/restaurant/new-item.tsx`) adds one with the Server Action it is given and
-opens it. The picked one sits in `PickedPane` (`picked-pane.tsx`), which below `lg`
-(1024px wide) scrolls it into view when the address picks it. `/restaurant`, `/sales`,
+their items above the picked one's form, on a tablet as on a phone, the form taking the
+full width (`ItemList`, `app/(tabs)/restaurant/item-list.tsx`). The list starts closed,
+one bar naming the picked item; tapping it opens every item, and picking one, or adding
+one, closes it on that item's form. Its "+ New" (`NewItem`,
+`app/(tabs)/restaurant/new-item.tsx`), on the bar and alone there while nothing is made,
+adds one with the Server Action it is given and opens it. `/restaurant`, `/sales`,
 and `/setup` with its Dishes, Recipes and Restaurant pages forward through `redirects`
 in `next.config.ts`, keeping the query.
 
@@ -67,8 +68,8 @@ back on in the same save. Dish saves revalidate both Restaurant lists, Prep, who
 tag reads the dishes, and Sales, which names each line's dish; recipes switched back on
 revalidate Today and Count too.
 
-Recipes (`/restaurant/recipes`) lists every recipe beside the picked one, `?recipe=<id>`,
-else the first, and adds one with `createRecipe`. The name saves like any text field;
+Recipes (`/restaurant/recipes`) shows the recipe picked with `?recipe=<id>`, else the
+first, and adds one with `createRecipe`. The name saves like any text field;
 the container, the numbers and In use save per tap, as on Count, through `saveRecipe`,
 which saves only the fields sent and leaves which amounts a type allows to the
 `recipe_kind` and `recipe_amounts` checks. Moving to or from Each starts the container

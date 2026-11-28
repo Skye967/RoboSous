@@ -1,14 +1,10 @@
-// The screen of Dishes, Recipes and Settings, beside the list on Dishes and
-// Recipes from lg. The tabs layout pads it and the Restaurant layout spaces it
-// from the list.
-export const pane = "flex min-w-0 flex-1 flex-col gap-4";
+// The screen of Dishes, Recipes and Settings. The tabs layout pads it and the
+// Restaurant layout spaces it from Dishes' and Recipes' list.
+export const pane = "flex flex-1 flex-col gap-4";
 
-// A list above the pane, beside it from lg (1024px wide), and each line in
-// it, the picked one marked by aria-current.
-export const list =
-  "flex shrink-0 flex-col gap-1 border-b pb-4 lg:w-68 lg:border-r lg:border-b-0 lg:pr-3 lg:pb-0";
-export const listItem =
-  "flex min-h-14 flex-col justify-center gap-0.5 rounded-xl px-3 py-2 aria-[current=page]:bg-primary-tint aria-[current=page]:text-primary-text-strong";
+// Dishes' and Recipes' list above the pane: `ItemList`'s bar, and its items
+// when open.
+export const list = "flex shrink-0 flex-col gap-1 border-b pb-3";
 
 export function servingsUnit(n: number) {
   return n === 1 ? "serving" : "servings";

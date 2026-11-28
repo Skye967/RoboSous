@@ -8,6 +8,8 @@ import { send } from "./shared";
 
 // A list's "+ New": adds an item with create, a Server Action, and opens it
 // at hrefPrefix followed by its id; the button stays disabled until it shows.
+// The button and its error are siblings for `ItemList`'s bar, a wrapping flex
+// row, where the error takes a line of its own.
 export function NewItem({
   create,
   hrefPrefix,
@@ -20,7 +22,7 @@ export function NewItem({
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <div className="flex flex-col items-end">
+    <>
       <button
         type="button"
         disabled={pending}
@@ -37,10 +39,10 @@ export function NewItem({
         + New
       </button>
       {error && (
-        <p role="alert" className={errorText}>
+        <p role="alert" className={cn(errorText, "basis-full text-right")}>
           {error}
         </p>
       )}
-    </div>
+    </>
   );
 }
