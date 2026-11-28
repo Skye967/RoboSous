@@ -15,7 +15,7 @@ import {
 import { TIME_ZONE, today } from "@/lib/time-zone";
 import { activeDishes, demoRestaurant } from "@/lib/tonight";
 import { actualWeather } from "@/lib/weather";
-import { formatDay } from "../shared";
+import { formatDay } from "@/app/(tabs)/shared";
 
 // Rows per insert into service_record (8 values a row) and dish_sale (4), so
 // one stays under Postgres's 65,535 parameters however many nights or lines a
@@ -224,11 +224,11 @@ export async function importSales(
     });
 
     // Today and Adjust read past nights for the walk-in average, and
-    // Setup's Dishes the last night's lines under each POS name.
-    revalidatePath("/sales");
+    // Restaurant's Dishes the last night's lines under each POS name.
+    revalidatePath("/restaurant/sales");
     revalidatePath("/");
     revalidatePath("/adjust");
-    revalidatePath("/setup/dishes");
+    revalidatePath("/restaurant/dishes");
     return {
       imported: { nights: nights.length, latest: dates.at(-1)!, unmatched },
     };
@@ -324,9 +324,9 @@ export async function saveSale(
     return { error: "Couldn't save. Try again." };
   }
 
-  revalidatePath("/sales");
+  revalidatePath("/restaurant/sales");
   revalidatePath("/");
   revalidatePath("/adjust");
-  revalidatePath("/setup/dishes");
+  revalidatePath("/restaurant/dishes");
   return null;
 }

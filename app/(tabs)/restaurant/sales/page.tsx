@@ -10,10 +10,17 @@ import { accuracyRanges } from "@/lib/accuracy";
 import { readReport, soldByName } from "@/lib/sales";
 import { TIME_ZONE } from "@/lib/time-zone";
 import { demoRestaurant, tonightsDate } from "@/lib/tonight";
-import { NoRestaurant, Placeholder, formatDay, overline } from "../shared";
+import {
+  NoRestaurant,
+  Placeholder,
+  formatDay,
+  overline,
+} from "@/app/(tabs)/shared";
 import { ImportCard, NightForm } from "./sales-night";
 
-export default function Sales({ searchParams }: PageProps<"/sales">) {
+export default function Sales({
+  searchParams,
+}: PageProps<"/restaurant/sales">) {
   return (
     <div className="flex flex-1 flex-col gap-3">
       <Suspense
@@ -35,7 +42,7 @@ const nightParam = z.object({ night: z.iso.date().optional() }).catch({});
 
 async function Night({
   searchParams,
-}: Pick<PageProps<"/sales">, "searchParams">) {
+}: Pick<PageProps<"/restaurant/sales">, "searchParams">) {
   const { night: asked } = nightParam.parse(await searchParams);
   const [tonight, place] = await Promise.all([
     tonightsDate(),
@@ -232,7 +239,7 @@ function NightLink({
     "flex size-12 shrink-0 items-center justify-center rounded-full border-[1.5px] bg-card";
   return date ? (
     <Link
-      href={`/sales?night=${date}`}
+      href={`/restaurant/sales?night=${date}`}
       aria-label={label}
       className={cn(
         round,

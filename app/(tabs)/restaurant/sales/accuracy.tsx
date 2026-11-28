@@ -11,7 +11,7 @@ import {
   overline,
   sageChip,
   smallCaption,
-} from "../shared";
+} from "@/app/(tabs)/shared";
 
 // A night's bar shows its day of the month under the weekday, since a night
 // with no forecast is skipped and the same weekday can show twice.

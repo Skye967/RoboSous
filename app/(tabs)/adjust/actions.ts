@@ -91,6 +91,6 @@ export async function saveTonight(
   revalidatePath("/");
   revalidatePath("/prep");
   // Sales shows a recorded night's saved covers as its app forecast.
-  revalidatePath("/sales");
+  revalidatePath("/restaurant/sales");
   return null;
 }
