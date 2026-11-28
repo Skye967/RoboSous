@@ -74,10 +74,16 @@ also loads the order tool's guide, `SHEET` in `db/seed.ts`, and the counts and o
 lines of the `ORDER_DAYS` business days before today's business date (`businessDate`
 in `lib/business-date.ts`). Like `db:migrate` it reads `.env.local`, so by default it
 writes to the shared live database. It skips the bistro if a restaurant already
-exists, and the order guide and history if the restaurant has a vendor or a count; to
-load it into another database, set `DATABASE_URL_UNPOOLED` in your shell. A database
-seeded before the seed saved forecasts has none for its past nights, so Sales'
-accuracy chart starts from the first night saved through Adjust.
+exists, and the order guide and history if the restaurant has a vendor or a submitted
+count; to load it into another database, set `DATABASE_URL_UNPOOLED` in your shell. A
+database seeded before the seed saved forecasts has none for its past nights, so
+Sales' accuracy chart starts from the first night saved through Adjust.
+
+Count sheet photos are kept in a private Vercel Blob store through `@vercel/blob`,
+which signs in with `VERCEL_OIDC_TOKEN` and `BLOB_STORE_ID` from `.env.local`. The
+token is short-lived, so run `vercel env pull .env.local` again when Blob calls fail
+locally. A photo is read only through `app/order/count/photo/route.ts`, never by its
+blob url.
 
 shadcn/ui components live in `components/ui`, added with `bunx shadcn add <name>`.
 They're generated code in the repo, so edit them to match the design. `shadcn add`

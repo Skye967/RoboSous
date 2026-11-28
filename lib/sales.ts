@@ -12,9 +12,10 @@ import { type Row, cell, headerName, isBlank, readCsv } from "./csv";
 // cost the whole import its weather.
 const OLDEST = "1940-01-01";
 
-// The largest file an import takes, in bytes. The file goes to the Server
-// Action as a multipart part, and Server Actions take a 1 MB request body,
-// which leaves room for the framing around it.
+// The largest file an import takes, in bytes. A POS export of many nights
+// stays well under it, so a larger file is most likely the wrong one; it is
+// also well inside the request body serverActions.bodySizeLimit allows in
+// next.config.ts.
 export const MAX_CSV_BYTES = 900_000;
 
 // Counts stay well inside Postgres's integer, as saveTonight's do.

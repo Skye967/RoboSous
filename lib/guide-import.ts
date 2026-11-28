@@ -6,8 +6,9 @@ import { type GuideItem, MAX_TEXT, PAR_LIMIT } from "./order";
 // every row, and par, which may be left out or blank.
 
 // The most rows an import takes. The items go to importGuide in one Server
-// Action call, whose request body is capped at 1 MB; a typical row is about
-// 100 bytes of JSON, so this many fit with room to spare.
+// Action call, whose request body serverActions.bodySizeLimit caps in
+// next.config.ts; a typical row is about 100 bytes of JSON, so this many fit
+// with room to spare.
 export const MAX_ROWS = 1000;
 
 export type GuideColumns = {

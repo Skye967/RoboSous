@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { businessDate } from "../lib/business-date";
 import { SHOW_RATE, savedCovers, walkInAverage } from "../lib/covers";
 import { orderAmount } from "../lib/order";
@@ -416,9 +416,9 @@ const orderDays = daysBefore(
 const SEED_LOCK = 8_051_402;
 
 // Each part skips rather than resets: the bistro when a restaurant exists, and
-// the order guide and history when the restaurant has a vendor or a count. The
-// database is shared with production, so a second run must not replace a
-// chef's edits.
+// the order guide and history when the restaurant has a vendor or a submitted
+// count. The database is shared with production, so a second run must not
+// replace a chef's edits.
 const seeded = await db.transaction(async (tx) => {
   // Two runs at once would both find no restaurant or no order data; the lock
   // makes the second wait for the first to commit.
@@ -438,10 +438,17 @@ const seeded = await db.transaction(async (tx) => {
       .from(vendor)
       .where(eq(vendor.restaurantId, restaurantId))
       .limit(1);
+    // A draft isn't order data: Take inventory starts one with its first
+    // page, before or without the guide.
     const [someCount] = await tx
       .select({ id: inventoryCount.id })
       .from(inventoryCount)
-      .where(eq(inventoryCount.restaurantId, restaurantId))
+      .where(
+        and(
+          eq(inventoryCount.restaurantId, restaurantId),
+          eq(inventoryCount.status, "submitted"),
+        ),
+      )
       .limit(1);
     hasOrders = someVendor !== undefined || someCount !== undefined;
   }

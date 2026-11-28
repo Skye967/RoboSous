@@ -32,8 +32,8 @@ import { importSales, saveSale } from "./actions";
 
 // Mirror lib/sales.ts's MAX_CSV_BYTES and the 9999 cap of its count, not
 // imported, which would bring Papaparse into the page. The file size is
-// checked here so a file too big for the request gets a plain message instead
-// of Next's error.
+// checked here so a file over MAX_CSV_BYTES, most likely the wrong one, gets a
+// plain message before it's sent.
 const MAX_FILE_BYTES = 900_000;
 const MAX = 9999;
 
