@@ -9,6 +9,7 @@ import {
   caption,
   errorText,
   pill,
+  pillRow,
   section,
   smallCaption,
   stickyFooter,
@@ -201,7 +202,7 @@ export function ItemForm({
         {/* Floated, the legend leaves the fieldset's border, where it is
             drawn otherwise. */}
         <legend className="float-left text-[15px] font-semibold">Vendor</legend>
-        <div className="flex flex-wrap gap-1.5">
+        <div className={pillRow}>
           {vendors.map((v) => (
             <label key={v} className={pill}>
               <input
@@ -249,7 +250,7 @@ export function ItemForm({
         aria-describedby={invalid.unit ? "item-unit-error" : undefined}
       >
         <legend className="float-left text-[15px] font-semibold">Unit</legend>
-        <div className="flex flex-wrap gap-1.5">
+        <div className={pillRow}>
           {units.map((u) => (
             <label key={u} className={pill}>
               <input

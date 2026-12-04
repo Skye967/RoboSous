@@ -4,9 +4,9 @@ import { buttonVariants } from "@/components/ui/button";
 import type { containerEnum } from "@/db/schema";
 
 // Classes, labels and pieces shared by the prep Today, Adjust, Count and Prep
-// screens and Restaurant's Sales, Dishes, Recipes and Settings. The order tool's switcher
-// (app/order/tool-switcher.tsx) uses `overline` and `caption` too, so a change
-// to either shows in its sheet.
+// screens and Restaurant's Sales, Dishes, Recipes and Settings. The order
+// tool's switcher and guide screens (app/order) import many of them too, so a
+// change here shows there as well.
 
 export const card = "flex flex-col rounded-2xl border bg-card p-5 shadow-sm";
 // A card holding one thing to edit, as on Adjust and Count.
@@ -28,26 +28,56 @@ export const specialChip = cn(chip, "bg-special-tint text-special-text");
 // Prep's and Restaurant's Special tag.
 export const specialTag =
   "rounded-full bg-special-tint px-2.5 py-0.5 text-[13px] leading-[18px] font-semibold text-special-text";
+// Grows a control's tap area to at least 56px each way without changing how it
+// looks: an ::after centered on it, inset outward only along an axis under
+// 56px. Two need 56px center to center, or their overlays overlap and the later
+// one takes the taps between them; an overlay also sits above any unpositioned
+// neighbor it reaches, which loses those taps; an overflow-hidden ancestor clips
+// it.
+export const tapTarget =
+  "relative after:absolute after:inset-[min(0px,calc(50%_-_1.75rem))]";
+// buttonVariants' outline button at the screens' 48px height, with
+// tapTarget, as Today's Adjust tonight, Prep's Done, the order guide's
+// Import and CsvPicker.
+export const outlineButton = cn(
+  buttonVariants({ variant: "outline" }),
+  tapTarget,
+  "h-12 rounded-xl border-[1.5px] bg-card text-base font-semibold",
+);
 // A radio drawn as a tile, its input sr-only inside the label, as Adjust's
 // conditions and Sales' accuracy ranges.
-export const choice =
-  "flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-[1.5px] bg-card text-[15px] font-semibold has-checked:border-2 has-checked:border-primary has-checked:bg-primary-tint has-checked:text-primary-text-strong has-focus-visible:ring-3 has-focus-visible:ring-ring/50";
-// A radio drawn as a pill, sized to its label, so a row of options wraps, as
-// the order guide's vendors and units and Import's columns. RestaurantLinks
-// (app/(tabs)/restaurant/restaurant-links.tsx) builds on it for links, marking
-// the current one on aria-current with a copy of `choice`'s has-checked:
-// classes; change them together.
-export const pill = cn(choice, "min-h-11 rounded-full px-3.5");
+export const choice = cn(
+  tapTarget,
+  "flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-[1.5px] bg-card text-[15px] font-semibold has-checked:border-2 has-checked:border-primary has-checked:bg-primary-tint has-checked:text-primary-text-strong has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+);
+// A pill sized to its label, so a row of them wraps: a radio, as the order
+// guide's vendors and units and Import's columns; a button, as Dishes'
+// recipes to add and CountForm's partials; or a link, as RestaurantLinks
+// (app/(tabs)/restaurant/restaurant-links.tsx). A button or link takes focus
+// itself, so it needs its own ring; a radio's shows through `choice`'s
+// has-focus-visible:. RestaurantLinks and CountForm's partials mark the
+// chosen one with a copy of `choice`'s has-checked: classes, on aria-current
+// and aria-pressed; change them together.
+export const pill = cn(
+  choice,
+  "min-h-11 min-w-14 rounded-full px-3.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+);
+// A wrapping row of `pill`s, 44px tall and at least 56px wide. The 6px
+// between pills and the 12px between lines put any two 56px or more center
+// to center, so their tapTarget overlays don't overlap.
+export const pillRow = "flex flex-wrap gap-x-1.5 gap-y-3";
 // A failed save's message, read out when it appears through role="alert".
 export const errorText = cn(caption, "text-primary-text-strong");
 // A text field, as Prep's note and Restaurant's text fields.
 export const textInput =
-  "min-h-12 w-full rounded-xl border-[1.5px] bg-card px-3.5 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+  "min-h-14 w-full rounded-xl border-[1.5px] bg-card px-3.5 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 // The app's number beside a chef's edit, and the control that goes back to
 // it, as on Adjust and Prep.
 export const appLine = cn(caption, "text-right whitespace-pre-line");
-export const resetButton =
-  "min-h-11 rounded-md text-[15px] font-semibold text-primary-text outline-none hover:text-primary-text-strong focus-visible:ring-3 focus-visible:ring-ring/50";
+export const resetButton = cn(
+  tapTarget,
+  "min-h-11 rounded-md text-[15px] font-semibold text-primary-text outline-none hover:text-primary-text-strong focus-visible:ring-3 focus-visible:ring-ring/50",
+);
 // The bar under Count's and Prep's lists holding the screen's main button. It
 // sticks just above the tab bar: the bottom offset is TabBar's height
 // (components/tab-bar.tsx: pt-2, min-h-14 links, its pb), and -mb-4 cancels
@@ -188,6 +218,30 @@ export function DoneMark({ done }: { done: boolean }) {
   );
 }
 
+// A Stepper with a Jump either side, as Adjust's reservations and Settings'
+// seats. It is 284px wide, more than Adjust's card holds below 350px and
+// Settings' below 358px, so below 360px the Stepper takes a line of its own
+// over the Jumps.
+export function JumpStepper({
+  fewer,
+  more,
+  children,
+}: {
+  fewer: React.ReactNode;
+  more: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-1.5 max-[359px]:flex-wrap max-[359px]:justify-center max-[359px]:gap-x-3 max-[359px]:gap-y-2">
+      {fewer}
+      <div className="flex justify-center max-[359px]:order-first max-[359px]:basis-full">
+        {children}
+      </div>
+      {more}
+    </div>
+  );
+}
+
 // Steps a count by 10 beside its Stepper, for numbers like bookings that run
 // into the hundreds. Leaving it disabled is how a jump stops at 0 or a cap.
 export function Jump({
@@ -207,7 +261,10 @@ export function Jump({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="h-11 min-w-11 rounded-xl border-[1.5px] bg-card px-2 text-[15px] font-semibold tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+      className={cn(
+        tapTarget,
+        "h-11 min-w-11 rounded-xl border-[1.5px] bg-card px-2 text-[15px] font-semibold tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
+      )}
     >
       {children}
     </button>
@@ -253,8 +310,8 @@ export function CsvPicker({
   return (
     <label
       className={cn(
-        buttonVariants({ variant: "outline" }),
-        "h-12 cursor-pointer rounded-xl border-[1.5px] bg-card px-4 text-base font-semibold has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+        outlineButton,
+        "cursor-pointer px-4 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
         disabled && "pointer-events-none opacity-50",
       )}
     >

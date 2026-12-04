@@ -18,6 +18,7 @@ import {
   Stepper,
   caption,
   errorText,
+  pill,
   quarters,
   section,
   stickyFooter,
@@ -218,9 +219,13 @@ export function CountForm({
               <div
                 role="group"
                 aria-label={`Partial ${one}`}
-                className="flex items-center gap-1.5"
+                // min-w-12 and gap-2 put the buttons 56px center to center, so
+                // their tapTarget overlays don't overlap. The aria-pressed:
+                // classes copy `choice`'s has-checked: ones; change them
+                // together.
+                className="flex items-center gap-2"
               >
-                <span className={cn(caption, "mr-0.5")}>Partial</span>
+                <span className={caption}>Partial</span>
                 {PARTS.map(([p, label]) => {
                   return (
                     <button
@@ -230,7 +235,10 @@ export function CountForm({
                       onClick={() =>
                         count(r, (whole ?? 0) + (part === p ? 0 : p))
                       }
-                      className="min-h-11 min-w-12 rounded-full border-[1.5px] bg-card px-2.5 text-[15px] font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:border-2 aria-pressed:border-primary aria-pressed:bg-primary-tint aria-pressed:text-primary-text-strong"
+                      className={cn(
+                        pill,
+                        "min-w-12 px-2.5 aria-pressed:border-2 aria-pressed:border-primary aria-pressed:bg-primary-tint aria-pressed:text-primary-text-strong",
+                      )}
                     >
                       {label}
                     </button>

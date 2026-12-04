@@ -10,7 +10,7 @@ import {
 import { flushSync } from "react-dom";
 import { CheckIcon, PencilIcon } from "lucide-react";
 import { cn } from "cn";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { BATCH_STEP, batchesToMake } from "@/lib/prep";
 import { TIME_ZONE } from "@/lib/time-zone";
 import type { Tonight } from "@/lib/tonight";
@@ -25,6 +25,7 @@ import {
   errorText,
   formatDay,
   inContainer,
+  outlineButton,
   overline,
   quarters,
   resetButton,
@@ -128,7 +129,7 @@ export function PrepList({
         ))}
 
         <details className="group rounded-2xl border border-dashed px-4 py-1">
-          <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between rounded-md text-[15px] font-semibold tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between rounded-md text-[15px] font-semibold tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
             Covered, no prep needed ({covered.length})
             <span
               aria-hidden="true"
@@ -318,13 +319,7 @@ function PrepLine({
               className={textInput}
             />
           </div>
-          <button
-            type="submit"
-            className={cn(
-              buttonVariants({ variant: "outline" }),
-              "h-12 self-end rounded-xl border-[1.5px] bg-card px-4 text-base font-semibold",
-            )}
-          >
+          <button type="submit" className={cn(outlineButton, "self-end px-4")}>
             Done
           </button>
         </form>

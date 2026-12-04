@@ -16,6 +16,7 @@ import {
   dateBar,
   formatDay,
   overline,
+  tapTarget,
 } from "@/app/(tabs)/shared";
 import { ImportCard, NightForm } from "./sales-night";
 
@@ -254,6 +255,7 @@ function NightLink({
       aria-label={label}
       className={cn(
         round,
+        tapTarget,
         "outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
       )}
     >

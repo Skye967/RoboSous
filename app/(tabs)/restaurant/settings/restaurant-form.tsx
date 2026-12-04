@@ -4,6 +4,7 @@ import { useOptimistic, useRef, useState, useTransition } from "react";
 import { cn } from "cn";
 import {
   Jump,
+  JumpStepper,
   Stepper,
   caption,
   card,
@@ -115,14 +116,26 @@ function Seats({ saved }: { saved: number }) {
           <p className="text-[17px] leading-[22px] font-semibold">Seats</p>
           <p className={caption}>Dining room capacity</p>
         </div>
-        <div className="flex items-center gap-1.5">
-          <Jump
-            label="Minus 10 seats"
-            disabled={seats === 0}
-            onClick={() => step(Math.max(0, seats - 10))}
-          >
-            −10
-          </Jump>
+        <JumpStepper
+          fewer={
+            <Jump
+              label="Minus 10 seats"
+              disabled={seats === 0}
+              onClick={() => step(Math.max(0, seats - 10))}
+            >
+              −10
+            </Jump>
+          }
+          more={
+            <Jump
+              label="Plus 10 seats"
+              disabled={seats >= MAX_SEATS}
+              onClick={() => step(Math.min(MAX_SEATS, seats + 10))}
+            >
+              +10
+            </Jump>
+          }
+        >
           <Stepper
             value={seats}
             fewer="Minus 1 seat"
@@ -130,14 +143,7 @@ function Seats({ saved }: { saved: number }) {
             onFewer={seats > 0 ? () => step(seats - 1) : undefined}
             onMore={seats < MAX_SEATS ? () => step(seats + 1) : undefined}
           />
-          <Jump
-            label="Plus 10 seats"
-            disabled={seats >= MAX_SEATS}
-            onClick={() => step(Math.min(MAX_SEATS, seats + 10))}
-          >
-            +10
-          </Jump>
-        </div>
+        </JumpStepper>
       </div>
       {error && (
         <p role="alert" className={errorText}>

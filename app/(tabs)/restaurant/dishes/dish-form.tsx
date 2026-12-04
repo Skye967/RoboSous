@@ -9,11 +9,14 @@ import {
   card,
   errorText,
   overline,
+  pill,
+  pillRow,
   quarters,
   sageChip,
   specialChip,
   smallCaption,
   specialTag,
+  tapTarget,
 } from "@/app/(tabs)/shared";
 import type { dish } from "@/db/schema";
 import { ConfirmPanel } from "../confirm-panel";
@@ -197,7 +200,7 @@ export function DishForm({
             <p className="text-[17px] leading-[22px] font-semibold">
               Starting estimate
             </p>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <Stepper
                 value={d.estimate}
                 spoken={`${d.estimate} a night`}
@@ -247,7 +250,7 @@ export function DishForm({
               </p>
               {!c.active && <p className={caption}>Not in use · not prepped</p>}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <Stepper
                 value={quarters(c.servings)}
                 spoken={servings(c.servings)}
@@ -264,7 +267,7 @@ export function DishForm({
                     : undefined
                 }
               />
-              <span className="w-20 text-[15px] font-semibold">
+              <span className="w-16 text-[15px] font-semibold">
                 {servingsUnit(c.servings)}
               </span>
               <button
@@ -278,7 +281,10 @@ export function DishForm({
                     }),
                   )
                 }
-                className="flex size-12 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                className={cn(
+                  tapTarget,
+                  "ml-auto flex size-12 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
+                )}
               >
                 <XIcon aria-hidden="true" className="size-5 stroke-[2.5]" />
               </button>
@@ -290,7 +296,7 @@ export function DishForm({
           {/* Forecast recipes in use only: par items are kept stocked, not
               plated. */}
           {toAdd.length ? (
-            <div className="flex flex-wrap gap-1.5">
+            <div className={pillRow}>
               {toAdd.map((r) => (
                 <button
                   key={r.id}
@@ -301,7 +307,7 @@ export function DishForm({
                       1,
                     )
                   }
-                  className="flex min-h-11 items-center rounded-full border-[1.5px] bg-card px-4 text-[15px] font-semibold outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className={cn(pill, "px-4 hover:bg-muted")}
                 >
                   + {r.name}
                 </button>

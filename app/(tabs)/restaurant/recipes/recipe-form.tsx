@@ -7,11 +7,12 @@ import {
   Stepper,
   caption,
   card,
-  choice,
   errorText,
   containerName,
   inContainer,
   overline,
+  pill,
+  pillRow,
   quarters,
   smallCaption,
   specialTag,
@@ -316,19 +317,19 @@ export function RecipeForm({
           pending={switching}
           startTransition={startSwitch}
         />
-        <fieldset disabled={switching} className="flex flex-col gap-1.5">
+        <fieldset disabled={switching} className="flex flex-col gap-3">
           <legend className={cn(overline, "mb-1.5")}>
             Stored and counted in
           </legend>
           {GROUPS.map(([group, options]) => (
-            <div key={group} className="flex flex-wrap items-center gap-1.5">
+            <div key={group} className={cn(pillRow, "items-center")}>
               <span className={cn(smallCaption, "w-20 shrink-0")}>{group}</span>
               {options.map(([value, label]) => (
                 <label
                   key={value}
                   className={cn(
-                    choice,
-                    "min-h-11 rounded-full px-3 text-sm has-disabled:cursor-not-allowed has-disabled:opacity-50",
+                    pill,
+                    "px-3 text-sm has-disabled:cursor-not-allowed has-disabled:opacity-50",
                   )}
                 >
                   <input
@@ -374,7 +375,7 @@ export function RecipeForm({
                 </p>
                 <p className={caption}>{row.help}</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <Stepper
                   value={row.value === null ? "Off" : quarters(row.value)}
                   spoken={row.spoken}
@@ -458,12 +459,9 @@ function Kind({
   return (
     <fieldset className="flex flex-col gap-1.5">
       <legend className={cn(overline, "mb-1.5")}>Prepped by</legend>
-      <div className="flex flex-wrap gap-1.5">
+      <div className={pillRow}>
         {(["forecast", "par"] as const).map((kind) => (
-          <label
-            key={kind}
-            className={cn(choice, "min-h-11 rounded-full px-4")}
-          >
+          <label key={kind} className={cn(pill, "px-4")}>
             {/* Checked follows the saved type, so the other stays unchecked
                 until the switch is confirmed and saved. */}
             <input
