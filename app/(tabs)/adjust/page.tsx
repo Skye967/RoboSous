@@ -9,6 +9,7 @@ import {
   dateBar,
   formatDay,
   overline,
+  resetButton,
 } from "../shared";
 import { AdjustForm } from "./adjust-form";
 
@@ -18,7 +19,7 @@ export default function Adjust() {
       <header className="flex flex-col gap-1">
         <Link
           href="/"
-          className="inline-flex min-h-11 items-center self-start text-[15px] font-semibold text-primary-text hover:text-primary-text-strong"
+          className={cn(resetButton, "flex items-center self-start")}
         >
           ← Today
         </Link>

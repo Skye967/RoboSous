@@ -8,7 +8,9 @@ import {
   Placeholder,
   bone,
   caption,
+  outlineButton,
   overline,
+  tapTarget,
 } from "@/app/(tabs)/shared";
 import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/db";
@@ -37,7 +39,7 @@ export default function OrderGuide() {
               <div className={cn(bone, "h-12 flex-1 rounded-xl")} />
               <div className={cn(bone, "h-12 flex-1 rounded-xl")} />
             </div>
-            <div className={cn(bone, "h-12 rounded-xl")} />
+            <div className={cn(bone, "h-14 rounded-xl")} />
             <Placeholder cards={[{ shape: "rows", className: "h-96" }]} />
           </>
         }
@@ -67,10 +69,7 @@ async function Guide() {
       <div className="flex gap-2">
         <Link
           href="/order/guide/import"
-          className={cn(
-            buttonVariants({ variant: "outline" }),
-            "h-12 flex-1 gap-2 rounded-xl border-[1.5px] bg-card text-base font-semibold",
-          )}
+          className={cn(outlineButton, "flex-1 gap-2")}
         >
           <DownloadIcon aria-hidden="true" className="size-[18px]" />
           Import
@@ -79,6 +78,7 @@ async function Guide() {
           href="/order/guide/new"
           className={cn(
             buttonVariants(),
+            tapTarget,
             "h-12 flex-1 gap-2 rounded-xl text-base font-semibold",
           )}
         >

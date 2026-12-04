@@ -8,6 +8,7 @@ import {
   errorText,
   overline,
   pill,
+  pillRow,
   resetButton,
   section,
   stickyFooter,
@@ -158,7 +159,7 @@ export function ImportFlow({ guide }: { guide: GuideItem[] }) {
           <legend className="float-left text-[15px] font-semibold">
             {label}
           </legend>
-          <div className="flex flex-wrap gap-1.5">
+          <div className={pillRow}>
             {headers.map((header, i) => (
               <label key={header} className={pill}>
                 <input

@@ -17,7 +17,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { caption, overline } from "@/app/(tabs)/shared";
+import { caption, overline, tapTarget } from "@/app/(tabs)/shared";
 
 const row =
   "flex min-h-[76px] items-center gap-3.5 rounded-2xl px-3.5 py-3 text-foreground";
@@ -40,7 +40,10 @@ export function ToolSwitcher() {
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         aria-label="RoboSous Order. Switch tool"
-        className="-mt-3 -ml-1.5 flex min-h-12 items-center gap-2.5 self-start rounded-[14px] py-1.5 pr-3.5 pl-1.5 hover:bg-muted"
+        className={cn(
+          tapTarget,
+          "-mt-3 -ml-1.5 flex min-h-12 items-center gap-2.5 self-start rounded-[14px] py-1.5 pr-3.5 pl-1.5 hover:bg-muted",
+        )}
       >
         <span className="flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-foreground">
           <ShoppingCartIcon className="size-[18px]" strokeWidth={2.2} />
@@ -64,13 +67,19 @@ export function ToolSwitcher() {
           aria-hidden="true"
           className="mb-1.5 h-[5px] w-10 self-center rounded-full bg-border"
         />
-        <div className="flex items-center justify-between px-1 pb-1">
+        {/* Close reaches 8px below this row through -my-2 and its tapTarget
+            overlay 6px more; pb-1.5 and SheetContent's gap-2 make up those
+            14px, keeping the overlay off the Prep link. */}
+        <div className="flex items-center justify-between px-1 pb-1.5">
           <SheetTitle className={cn(overline, "font-sans")}>
             Your RoboSous tools
           </SheetTitle>
           <SheetClose
             aria-label="Close"
-            className="-my-2 -mr-2 flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+            className={cn(
+              tapTarget,
+              "-my-2 -mr-2 flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted",
+            )}
           >
             <XIcon className="size-5" strokeWidth={2.5} />
           </SheetClose>

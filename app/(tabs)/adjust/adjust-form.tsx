@@ -8,6 +8,7 @@ import { forecastCovers } from "@/lib/covers";
 import {
   CONDITIONS,
   Jump,
+  JumpStepper,
   Stepper,
   WeatherCredit,
   appLine,
@@ -146,14 +147,25 @@ export function AdjustForm({ date, loaded }: { date: string; loaded: Loaded }) {
           edited={booked !== loaded.booked}
           auto={loaded.booked === null ? "To enter" : "Entered"}
         />
-        <div className="flex items-center justify-between gap-1.5">
-          <Jump
-            label="Minus 10 reservations"
-            disabled={!booked}
-            onClick={() => setBooked(Math.max(0, (booked ?? 0) - 10))}
-          >
-            −10
-          </Jump>
+        <JumpStepper
+          fewer={
+            <Jump
+              label="Minus 10 reservations"
+              disabled={!booked}
+              onClick={() => setBooked(Math.max(0, (booked ?? 0) - 10))}
+            >
+              −10
+            </Jump>
+          }
+          more={
+            <Jump
+              label="Plus 10 reservations"
+              onClick={() => setBooked((booked ?? 0) + 10)}
+            >
+              +10
+            </Jump>
+          }
+        >
           <Stepper
             value={booked}
             fewer="Minus 1 reservation"
@@ -161,13 +173,7 @@ export function AdjustForm({ date, loaded }: { date: string; loaded: Loaded }) {
             onFewer={booked ? () => setBooked(booked - 1) : undefined}
             onMore={() => setBooked((booked ?? 0) + 1)}
           />
-          <Jump
-            label="Plus 10 reservations"
-            onClick={() => setBooked((booked ?? 0) + 10)}
-          >
-            +10
-          </Jump>
-        </div>
+        </JumpStepper>
         {current.reserved && booked !== null && (
           <p className={caption}>
             App: ~{booked - current.reserved.value} no-shows →{" "}

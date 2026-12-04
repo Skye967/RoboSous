@@ -323,9 +323,11 @@ export function NightForm({
               : undefined
           }
           error={errors.get("reservations")}
-          // Reservations run near a hundred, too many to enter one by one.
+          // Reservations run near a hundred, too many to enter one by one. gap-3 puts
+          // the 44px Jumps 56px center to center, and pt-0.5 with Row's gap-1 leaves the
+          // 6px their tapTarget overlays reach above them, keeping those off the Stepper.
           footer={
-            <div className="flex justify-end gap-1.5">
+            <div className="flex justify-end gap-3 pt-0.5">
               <Jump
                 label="Minus 10 reservations"
                 disabled={!reservations}
@@ -458,7 +460,7 @@ export function NightForm({
                 type="button"
                 aria-expanded={isOpen}
                 onClick={() => setOpen(isOpen ? null : l.id)}
-                className="flex min-h-13 items-center justify-between gap-2 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="flex min-h-14 items-center justify-between gap-2 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 <span className="flex min-w-0 flex-col items-start gap-0.5">
                   <span className="text-[17px] font-semibold">{name}</span>

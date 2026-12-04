@@ -19,6 +19,7 @@ import {
   caption,
   card,
   formatDay,
+  outlineButton,
   overline,
 } from "./shared";
 
@@ -172,13 +173,7 @@ async function Forecast({ tonight }: { tonight: TonightData }) {
           <Operator>=</Operator>
           <Figure line={covers.covers} label="covers" total />
         </div>
-        <Link
-          href="/adjust"
-          className={cn(
-            buttonVariants({ variant: "outline" }),
-            "mt-3 h-12 rounded-xl border-[1.5px] bg-card text-lg font-semibold",
-          )}
-        >
+        <Link href="/adjust" className={cn(outlineButton, "mt-3 text-lg")}>
           Adjust tonight
         </Link>
       </section>
