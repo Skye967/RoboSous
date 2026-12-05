@@ -51,6 +51,30 @@ are served only through `app/order/count/photo/route.ts`, which reads a url from
 store only if one of the restaurant's counts holds it. The screen and the actions read
 the day's count through `dayCount` and `dayPhotos` in `app/order/count/count.ts`.
 
+Read my sheet, once every page is saved, calls `readSheet` and shows Reading your
+sheet (`app/order/count/read-sheet.tsx`) until it's done. A read still running when the
+chef leaves shows again on return, and one that finished meanwhile shows its result,
+apart from opening the review. `readSheet` loads every page from Blob with `loadPage`,
+then sends them all to the Claude API at once through `readPage`, both in
+`app/order/count/read.ts`; a page is a photo or a PDF of one or more sheet pages.
+`claude-opus-5-5` returns its rows as structured output: section, name, unit and the
+handwritten quantity read as best it can, or that a page can't be read. The Count
+page's `maxDuration` gives the action time for the model, and a read that runs past it
+fails with Try again. The key is `ANTHROPIC_API_KEY`, used only on the server.
+`mergePages` and `matchCountRows` turn the pages into one line per counted item,
+matched to the guide by name, and the lines replace the draft count's `count_line`
+rows, so reading again after a retake starts over. A submitted count is refused, and
+so is a read whose day ended or whose pages were retaken or removed while it ran.
+Retaking or removing a page also clears the lines on a draft, until the sheet is read
+again. A page whose photo is missing from the store is named for the chef to retake or
+remove. A page that couldn't be read leaves its items out and shows Couldn't read page
+N, a PDF the API refuses and a page with nothing counted on it included, with Retake
+photo (or
+Upload a file, for a PDF) back to Take inventory or
+Continue anyway; any other Blob, network or API failure fails the whole read with Try
+again. Otherwise the chef goes to Review inventory (`/order/count/review`), which
+lists the lines through `dayLines` in `count.ts`, read-only so far.
+
 The prep tool's Restaurant tab lives in `app/(tabs)/restaurant`, under the prep tab
 bar, which lights Restaurant on all of its sections. Its layout puts the sections,
 Sales, Dishes, Recipes and Settings (`restaurant-links.tsx`), as pills above the
@@ -245,7 +269,7 @@ Rules both tools follow:
   the sheet's pages into one line per item, `matchCountRows` pairs them with guide
   items by name, and `mergeOrderGuide` sorts an imported guide into new, updated
   and unchanged items; the Guide import and `importGuide` call `mergeOrderGuide`,
-  and (planned) Count's reading and review call the other two.
+  and Count's `readSheet` calls the other two.
 - **Reads happen in Server Components and never write.** A read that needs the clock
   or the database calls `io()` first and sits inside `<Suspense>`, so the build
   prerenders only the shell around it. A `"use cache"` function is the exception: it
@@ -316,9 +340,10 @@ Invariants the code relies on:
   lock on it until the write commits.
 - **No `item_count` row means not counted.** The prep math treats it as 0 on hand.
   Count shows it as "—"; a count of 0 is a row.
-- **No `count_line` row means not counted**, and unlike prep it is not 0. (planned)
-  The order list counts it in the not-counted note and leaves it off unless the chef
-  adds it by hand, and a blank line on the sheet doesn't become a row.
+- **No `count_line` row means not counted**, and unlike prep it is not 0. A blank
+  line on the sheet doesn't become a row: `mergePages` drops it, and `readSheet`
+  saves what it returns. (planned) The order list counts it in the not-counted note
+  and leaves it off unless the chef adds it by hand.
 - **`prep_item.forecast_amount` and `batches_app` are stored**, not recalculated on
   read. They are saved when the list is built, so the batches don't shift under the
   cooks during the day, and change only when the list is built again from Count,
@@ -371,11 +396,12 @@ Invariants the code relies on:
   per count. Checks reject a name, unit, vendor name or section that is empty or has
   whitespace at either end. `lib/order-merge.ts` trims the sheet's and the guide
   import's names, units and vendor names, turns a blank section into null, and
-  matches names ignoring case; the guide import saves what it returns, and (planned)
-  the sheet reading will too.
-- **(planned) Every count line has a guide item** until that item is deleted: review
-  fixes a sheet name not in the guide to the right item, adds it to the guide, or
-  removes it. The order list's Add item can also add a one-off for that day with no
+  matches names ignoring case; the guide import and the sheet reading save what it
+  returns.
+- **(planned) Every submitted count line has a guide item** until that item is
+  deleted. Reading the sheet saves a name not in the guide as a draft line with no
+  guide item, and a unit of "each" if none was written; review fixes it to the right
+  item, adds it to the guide, or removes it. The order list's Add item can also add a one-off for that day with no
   guide item, with a unit and a vendor the chef picks or types.
 - **An order line pairs with its count line by name.** When a guide item's name
   changes, `saveGuideItem` renames both in the same write. (planned) When a count

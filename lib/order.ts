@@ -22,6 +22,15 @@ export const MAX_PAGE_MB = 4;
 export const MAX_PAGE_BYTES = MAX_PAGE_MB * 1_000_000;
 export const MAX_PAGES = 10;
 
+// The file types a page can be: the phone redraws every photo as a JPEG
+// before sending it. Each has its stored file's extension and the content
+// block the Claude API is sent it as.
+export const PAGE_TYPES = {
+  "image/jpeg": { extension: "jpg", block: "image" },
+  "application/pdf": { extension: "pdf", block: "document" },
+} as const;
+export type PageType = keyof typeof PAGE_TYPES;
+
 // The units a chef picks from, with their plural; mirrors GuideRow's unit in
 // db/seed.ts. An item can have another unit, such as an imported one, which
 // reads the same for one or several.
