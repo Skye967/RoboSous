@@ -7,6 +7,11 @@ import { demoRestaurant } from "@/lib/tonight";
 import { dayPhotos } from "./count";
 import { TakeInventory } from "./take-inventory";
 
+// Also the time limit of the page's Server Actions, so readSheet can wait on
+// the model; a read that runs past it fails and the chef sees Try again.
+// Change it with the client's options in read.ts.
+export const maxDuration = 300;
+
 export default function Count() {
   return (
     <Suspense fallback={<Placeholder cards={["h-22", "h-24", "h-48"]} />}>
@@ -23,5 +28,7 @@ async function Loaded() {
   if (!place) return <NoRestaurant to="take inventory" />;
   const date = businessDate(new Date(), TIME_ZONE);
   const photos = await dayPhotos(place.id, date);
-  return <TakeInventory date={date} photos={photos} />;
+  // Keyed by the day, so a new business day starts the screen afresh: a
+  // read's result, or a page that didn't upload, is the day before's.
+  return <TakeInventory key={date} date={date} photos={photos} />;
 }

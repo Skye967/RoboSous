@@ -56,6 +56,18 @@
       background-position: -100% 0;
     }
   }
+  /* The band that passes down a count sheet's photo while it is read
+     (app/order/count/read-sheet.tsx). It starts just above the photo, a band's
+     height (h-14) up, and stops with its edge at the bottom. */
+  --animate-sweep: sweep 2.4s ease-in-out infinite alternate;
+  @keyframes sweep {
+    from {
+      top: -3.5rem;
+    }
+    to {
+      top: calc(100% - 3.5rem);
+    }
+  }
 }
 
 /* The design's "accent" (terracotta) is shadcn's `--primary`. shadcn's

@@ -8,6 +8,7 @@ import {
   useState,
   useTransition,
 } from "react";
+import { useRouter } from "next/navigation";
 import { cn } from "cn";
 import {
   CameraIcon,
@@ -24,7 +25,9 @@ import {
   overline,
   section,
   smallCaption,
+  stickyFooter,
 } from "@/app/(tabs)/shared";
+import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetClose,
@@ -32,7 +35,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { MAX_PAGE_BYTES, MAX_PAGE_MB } from "@/lib/order";
-import { addPage, removePage, retakePage } from "./actions";
+import { addPage, readSheet, removePage, retakePage } from "./actions";
+import { CouldntRead, Reading } from "./read-sheet";
 
 type Result = Awaited<ReturnType<typeof removePage>>;
 
@@ -116,6 +120,7 @@ function pageForm(date: string, id: string, file: File, old?: string) {
 }
 
 const UNSENT = { error: "Couldn't add the page. Try again." };
+const UNREAD = { error: "Couldn't read the sheet. Try again." };
 
 // A page with no reply by then is treated as unsent, so a stalled connection
 // shows Retry rather than a page that pulses until the browser gives up. The
@@ -142,6 +147,7 @@ export function TakeInventory({
   date: string;
   photos: string[];
 }) {
+  const router = useRouter();
   const [, startTransition] = useTransition();
   // Pages saving now, shown after the saved ones until the save ends and the
   // refreshed photos hold them.
@@ -191,12 +197,27 @@ export function TakeInventory({
   // save in the order picked, the sheet's order the count is read in.
   const queue = useRef<Promise<void>>(Promise.resolve());
   const halted = useRef(false);
+  const visible = useRef(false);
+  // While the sheet is read, and after, the pages that couldn't be read.
+  const [step, setStep] = useState<
+    null | "reading" | { unreadable: number[]; lines: number }
+  >(null);
 
   // With cacheComponents, this screen stays mounted but hidden after the chef
   // leaves it, keeping its state. The cleanup runs as it hides, so coming
   // back never finds the page sheet open. Failed pages are kept on purpose:
   // the tip says they stay until they upload. They are lost on a reload.
-  useLayoutEffect(() => () => setSheetOpen(false), []);
+  // A finished read's screen is left behind too, so coming back shows the
+  // pages; a read still running keeps Reading, so it can't be started twice,
+  // and if it finishes while the chef is away, its result is there on return.
+  useLayoutEffect(() => {
+    visible.current = true;
+    return () => {
+      visible.current = false;
+      setSheetOpen(false);
+      setStep((step) => (step === "reading" ? step : null));
+    };
+  }, []);
 
   function enqueue(work: () => Promise<void>) {
     const turn = queue.current.then(work);
@@ -306,11 +327,69 @@ export function TakeInventory({
     );
   }
 
+  // Reads the saved pages into the count's lines, then opens the review, or
+  // shows the pages that couldn't be read. Not held to REPLY_MS: reading takes
+  // as long as the model does. Not awaited inside a transition either: a tab
+  // tapped while an async transition is pending joins it and waits, so the
+  // chef couldn't leave until the read was done.
+  async function read() {
+    setError(null);
+    setStep("reading");
+    let result: Awaited<ReturnType<typeof readSheet>>;
+    try {
+      result = await readSheet({ date });
+    } catch {
+      result = UNREAD;
+    }
+    if ("error" in result) {
+      setStep(null);
+      setError(result.error);
+    } else if (result.unreadable.length > 0) {
+      setStep(result);
+    } else if (!visible.current) {
+      // The chef left while it read: the lines are saved, and the pages
+      // show on return rather than the review opening over another tab,
+      // with no sign of the read; reading again replaces the lines.
+      setStep(null);
+    } else {
+      // Committed together, so Reading stays until the review shows and
+      // the screen is left with no read in progress.
+      startTransition(() => {
+        setStep(null);
+        router.push("/order/count/review");
+      });
+    }
+  }
+
   const shown = saving.filter(
     (p) => !held(p) && !failed.some((f) => f.id === p.id),
   );
   const total = saved.length + shown.length + failed.length;
   const isPdf = sheet ? isPdfPage(sheet.url) : false;
+
+  if (step === "reading") {
+    return (
+      <Reading pages={saved.length}>
+        <PageImage url={saved[0]} />
+      </Reading>
+    );
+  }
+  if (step) {
+    const first = saved[step.unreadable[0] - 1];
+    return (
+      <div className="flex flex-1 flex-col">
+        <CouldntRead
+          unreadable={step.unreadable}
+          pages={saved.length}
+          lines={step.lines}
+          pdf={isPdfPage(first)}
+          onRetake={() => setStep(null)}
+        >
+          <PageImage url={first} />
+        </CouldntRead>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-1 flex-col gap-3.5">
@@ -492,6 +571,23 @@ export function TakeInventory({
           </button>
         </SheetContent>
       </Sheet>
+
+      <div className={stickyFooter}>
+        {/* Off until every page is saved, as the sheet is read from the
+            pages the count holds. */}
+        <Button
+          size="cta"
+          disabled={
+            saved.length === 0 ||
+            shown.length > 0 ||
+            failed.length > 0 ||
+            busy.size > 0
+          }
+          onClick={read}
+        >
+          Read my sheet
+        </Button>
+      </div>
     </div>
   );
 }

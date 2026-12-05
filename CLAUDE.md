@@ -82,8 +82,15 @@ Sales' accuracy chart starts from the first night saved through Adjust.
 Count sheet photos are kept in a private Vercel Blob store through `@vercel/blob`,
 which signs in with `VERCEL_OIDC_TOKEN` and `BLOB_STORE_ID` from `.env.local`. The
 token is short-lived, so run `vercel env pull .env.local` again when Blob calls fail
-locally. A photo is read only through `app/order/count/photo/route.ts`, never by its
-blob url.
+locally. The store is private, so the browser shows a photo only through
+`app/order/count/photo/route.ts`, never by its blob url; on the server,
+`app/order/count/read.ts` loads each page from Blob to read it.
+
+The count sheet is read by the Claude API through `@anthropic-ai/sdk`, in
+`app/order/count/read.ts`, with `ANTHROPIC_API_KEY` from `.env.local` locally and the
+Vercel project's environment variables elsewhere. The key is server-side only: never
+a `NEXT_PUBLIC_` variable, and never imported into client code. Check model and SDK
+usage against the `claude-api` skill when changing it.
 
 shadcn/ui components live in `components/ui`, added with `bunx shadcn add <name>`.
 They're generated code in the repo, so edit them to match the design. `shadcn add`

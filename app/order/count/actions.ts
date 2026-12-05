@@ -6,17 +6,22 @@ import { del, put } from "@vercel/blob";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { inventoryCount } from "@/db/schema";
+import { countLine, inventoryCount } from "@/db/schema";
 import { businessDate, isLocked } from "@/lib/business-date";
-import { MAX_PAGES, MAX_PAGE_BYTES, MAX_PAGE_MB } from "@/lib/order";
+import {
+  MAX_PAGES,
+  MAX_PAGE_BYTES,
+  MAX_PAGE_MB,
+  PAGE_TYPES,
+  type PageType,
+} from "@/lib/order";
+import { matchCountRows, mergePages } from "@/lib/order-merge";
 import { TIME_ZONE } from "@/lib/time-zone";
 import { demoRestaurant } from "@/lib/tonight";
+import { guideItems } from "../guide/guide";
 import { dayCount, dayPhotos } from "./count";
+import { loadPage, readPage } from "./read";
 
-const TYPES = { "image/jpeg": "jpg", "application/pdf": "pdf" } as const;
-
-// The phone redraws every photo as a JPEG before sending it, so a page is a
-// JPEG or a PDF.
 const page = z.object({
   date: z.iso.date(),
   // Made by the phone for each page it sends, so sending the same page again
@@ -25,10 +30,11 @@ const page = z.object({
   file: z
     .file()
     .max(MAX_PAGE_BYTES)
-    .mime(Object.keys(TYPES) as (keyof typeof TYPES)[]),
+    .mime(Object.keys(PAGE_TYPES) as PageType[]),
 });
 const retake = page.extend({ old: z.url() });
 const remove = z.object({ date: z.iso.date(), url: z.url() });
+const read = z.object({ date: z.iso.date() });
 
 // final: sending the page again can't save it.
 type Problem = { error: string; final?: true };
@@ -46,6 +52,12 @@ const PROBLEM = {
   },
   full: { error: `A count can have up to ${MAX_PAGES} pages.`, final: true },
   gone: { error: "That page was already removed." },
+  noPages: { error: "Add a page of your count sheet first.", final: true },
+  submitted: { error: "Tonight's count is already submitted.", final: true },
+  changed: {
+    error: "Your pages changed while they were read. Tap Read my sheet again.",
+    final: true,
+  },
   // A page picked on a screen still showing a day that ended at 4am. The
   // refusal refreshes the screen (dayProblem), so Retry sends today's date.
   newDay: {
@@ -85,7 +97,7 @@ const NO_RESTAURANT = { error: "No restaurant yet.", final: true } as const;
 // The page's blob path, named by its id, so a page sent again after a lost
 // reply has the same one.
 function pathOf(date: string, id: string, file: File) {
-  return `counts/${date}/${id}.${TYPES[file.type as keyof typeof TYPES]}`;
+  return `counts/${date}/${id}.${PAGE_TYPES[file.type as PageType].extension}`;
 }
 
 function heldAt(photos: string[], path: string) {
@@ -108,7 +120,10 @@ async function store(path: string, file: File) {
 // new list, the same list for nothing to change, or a refusal. The row is
 // locked for update, so two changes at once apply one after the other and
 // MAX_PAGES holds. create starts the day's count as a draft when there is
-// none; without it, change sees no photos and nothing is written.
+// none; without it, change sees no photos and nothing is written. The count's
+// lines are read from its pages, so on a draft a page retaken or removed
+// clears them until the sheet is read again; an added page only leaves them
+// short.
 async function changePhotos(
   restaurantId: number,
   date: string,
@@ -131,6 +146,14 @@ async function changePhotos(
         .update(inventoryCount)
         .set({ photos, updatedAt: new Date() })
         .where(eq(inventoryCount.id, count.id));
+      if (
+        count.status === "draft" &&
+        before.some((url) => !photos.includes(url))
+      ) {
+        await tx
+          .delete(countLine)
+          .where(eq(countLine.inventoryCountId, count.id));
+      }
     }
     return null;
   });
@@ -258,4 +281,106 @@ export async function removePage(
 
   revalidatePath("/order", "layout");
   return null;
+}
+
+// Reads tonight's count sheet, every page at once, into the count's lines:
+// one per counted item in the sheet's order, an item on several pages summed
+// (mergePages), each matched to the order guide by name (matchCountRows).
+// unreadable holds the page numbers that couldn't be read, whose items are
+// left out; lines is how many lines were saved. A page whose photo is missing
+// from the store, or a PDF the API refuses, is named for the chef to retake or
+// remove. Any other Blob, network or API failure fails the whole read with Try
+// again rather than blaming a page; read.ts's client retries what can pass.
+export async function readSheet(
+  input: z.input<typeof read>,
+): Promise<{ unreadable: number[]; lines: number } | Problem> {
+  const parsed = read.safeParse(input);
+  if (!parsed.success) return { error: "Couldn't read the sheet. Try again." };
+  const { date } = parsed.data;
+  const problem = dayProblem(date);
+  if (problem) return problem;
+
+  try {
+    const place = await demoRestaurant();
+    if (!place) return NO_RESTAURANT;
+    const [count] = await dayCount(db, place.id, date);
+    if (!count || count.photos.length === 0) return PROBLEM.noPages;
+    if (count.status === "submitted") return PROBLEM.submitted;
+
+    // Every page is loaded before any is read, so a missing one is named
+    // without paying for the others' reads.
+    const files = await Promise.all(count.photos.map(loadPage));
+    const missing = files.indexOf(null);
+    if (missing !== -1) {
+      return {
+        error: `Page ${missing + 1} is missing. Retake or remove it, then read again.`,
+        final: true,
+      };
+    }
+    // Aborted as soon as the reads settle: when a page throws, the read has
+    // failed, so the other pages stop rather than run on.
+    const reading = new AbortController();
+    const pages = await Promise.all(
+      files
+        .filter((file) => file !== null)
+        .map((file) => readPage(file, reading.signal)),
+    ).finally(() => reading.abort());
+    // Reading can take minutes, so the day may have ended meanwhile.
+    const late = dayProblem(date);
+    if (late) return late;
+    const unreadable = pages.flatMap((rows, i) =>
+      rows === null ? [i + 1] : [],
+    );
+    const merged = mergePages(pages.filter((rows) => rows !== null));
+
+    const saved = await db.transaction(
+      async (tx): Promise<number | Problem> => {
+        // Locked so a submit or a page change can't land between the checks
+        // and the write.
+        const [now] = await dayCount(tx, place.id, date).for("update");
+        if (now?.status !== "draft") return PROBLEM.submitted;
+        // A page retaken or removed while the sheet was read; these lines
+        // would be from the old photos.
+        if (
+          now.photos.length !== count.photos.length ||
+          now.photos.some((url, i) => url !== count.photos[i])
+        ) {
+          revalidatePath("/order", "layout");
+          return PROBLEM.changed;
+        }
+        const lines = matchCountRows(merged, await guideItems(tx, place.id));
+        // A read replaces all of the count's lines, any the chef added
+        // included: keeping those would collide with a read line of the same
+        // name on count_line's unique name. A page unreadable this time also
+        // loses the lines an earlier read took from it; Couldn't read names
+        // it at once.
+        await tx
+          .delete(countLine)
+          .where(eq(countLine.inventoryCountId, now.id));
+        if (lines.length > 0) {
+          await tx.insert(countLine).values(
+            lines.map((line) => ({
+              inventoryCountId: now.id,
+              guideItemId: line.guideItemId,
+              name: line.name,
+              // count_line.unit can't be blank. A matched line has the guide's
+              // unit; a new name with none written gets one until review fixes
+              // the name.
+              unit: line.unit ?? "each",
+              quantity: line.quantity,
+              section: line.section,
+              position: line.position,
+            })),
+          );
+        }
+        return lines.length;
+      },
+    );
+    if (typeof saved !== "number") return saved;
+    revalidatePath("/order", "layout");
+    return { unreadable, lines: saved };
+  } catch (error) {
+    console.error("Reading the count sheet failed:", error);
+    return { error: "Couldn't read the sheet. Try again." };
+  }
 }
