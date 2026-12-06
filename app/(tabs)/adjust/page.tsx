@@ -80,10 +80,11 @@ async function Tonight() {
   return (
     // Next can keep a page's client state after it is left, which would show
     // old edits over newly saved values. Keyed on what it loads, including
-    // the app's weather its temperature starts from, the form starts afresh
-    // when that changes.
+    // the app's weather its temperature starts from, and on the restaurant's
+    // createdAt, which a reset changes, the form starts afresh when that
+    // changes.
     <AdjustForm
-      key={JSON.stringify([date, loaded])}
+      key={JSON.stringify([tonight.createdAt, date, loaded])}
       date={date}
       loaded={loaded}
     />

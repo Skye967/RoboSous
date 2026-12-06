@@ -66,6 +66,7 @@ export async function demoRestaurant() {
       name: restaurant.name,
       zip: restaurant.zip,
       seats: restaurant.seats,
+      createdAt: restaurant.createdAt,
     })
     .from(restaurant)
     .orderBy(restaurant.id)
@@ -91,6 +92,7 @@ export async function getTonight() {
     .select({
       restaurantId: restaurant.id,
       zip: restaurant.zip,
+      createdAt: restaurant.createdAt,
       forecastId: serviceForecast.id,
       prepListId: prepList.id,
       booked: serviceForecast.booked,
@@ -115,7 +117,8 @@ export async function getTonight() {
     .orderBy(restaurant.id)
     .limit(1);
   if (!place) return null;
-  const { restaurantId, zip, forecastId, prepListId, ...saved } = place;
+  const { restaurantId, zip, createdAt, forecastId, prepListId, ...saved } =
+    place;
 
   const [records, recipes] = await Promise.all([
     // One row per past dinner, read in full so the average stays
@@ -166,6 +169,8 @@ export async function getTonight() {
     restaurantId,
     date,
     zip,
+    // A reset recreates the restaurant, and the ids come back the same.
+    createdAt,
     // Null until something saves tonight's row.
     forecastId,
     night: {

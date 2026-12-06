@@ -150,8 +150,13 @@ async function Dishes({
         hrefPrefix="/restaurant/dishes?dish="
         create={createDish}
       />
-      {/* Keyed by the picked dish, so its form's state starts fresh. */}
-      <div key={selected?.id} className={pane}>
+      {/* Keyed by the picked dish, and by the restaurant's createdAt,
+          which a reset changes while the ids come back the same, so its
+          form's state starts fresh. */}
+      <div
+        key={`${place.createdAt.toISOString()} ${selected?.id}`}
+        className={pane}
+      >
         {selected ? (
           <DishForm
             saved={selected}

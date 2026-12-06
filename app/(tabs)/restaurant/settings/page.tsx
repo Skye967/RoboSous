@@ -4,6 +4,7 @@ import { cn } from "cn";
 import { NoRestaurant, Placeholder, overline } from "@/app/(tabs)/shared";
 import { demoRestaurant } from "@/lib/tonight";
 import { pane } from "../shared";
+import { ResetDemo } from "./reset-demo";
 import { RestaurantForm } from "./restaurant-form";
 
 export default function RestaurantSettings() {
@@ -15,7 +16,7 @@ export default function RestaurantSettings() {
           Restaurant settings
         </h1>
       </header>
-      <Suspense fallback={<Placeholder cards={["h-48", "h-24"]} />}>
+      <Suspense fallback={<Placeholder cards={["h-48", "h-24", "h-24"]} />}>
         <Settings />
       </Suspense>
     </div>
@@ -29,6 +30,17 @@ async function Settings() {
   const place = await demoRestaurant();
   if (!place) return <NoRestaurant to="set it up" />;
   return (
-    <RestaurantForm name={place.name} zip={place.zip} seats={place.seats} />
+    <>
+      {/* The name and zip fields keep what was typed in their own state, so
+          a reset, which recreates the restaurant, remounts them to show its
+          values. */}
+      <RestaurantForm
+        key={place.createdAt.toISOString()}
+        name={place.name}
+        zip={place.zip}
+        seats={place.seats}
+      />
+      <ResetDemo />
+    </>
   );
 }

@@ -40,6 +40,7 @@ export type Result = { error: string } | null;
 export const FAILED = { error: "Couldn't save. Try again." };
 export const INVALID = { error: "Check the details and try again." };
 export const NO_RESTAURANT = { error: "No restaurant yet." };
+export const RESET_FAILED = { error: "Couldn't reset the demo. Try again." };
 
 // A Server Action's result, or a failed request's message, such as on a
 // dropped connection.

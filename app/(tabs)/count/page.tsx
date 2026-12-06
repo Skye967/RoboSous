@@ -24,10 +24,11 @@ async function Counts() {
   const tonight = await getTonight();
   if (!tonight) return <NoRestaurant />;
 
-  // Keyed on the date, so a page kept from an earlier night starts afresh.
+  // Keyed on the date and the restaurant's createdAt, so a page kept from an
+  // earlier night, or from before a reset, starts afresh.
   return (
     <CountForm
-      key={tonight.date}
+      key={`${tonight.createdAt.toISOString()} ${tonight.date}`}
       date={tonight.date}
       recipes={tonight.recipes}
       built={tonight.prepListId !== null}

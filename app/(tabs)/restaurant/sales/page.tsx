@@ -191,9 +191,11 @@ async function Night({
           .join(" · ")}
       />
       {/* Keyed on the date and import, so another night, or this night
-          imported again, starts afresh. */}
+          imported again, starts afresh, and on the restaurant's createdAt,
+          which a reset changes while the seeded import times come back the
+          same. */}
       <NightForm
-        key={`${date} ${pos?.importedAt}`}
+        key={`${place.createdAt.toISOString()} ${date} ${pos?.importedAt}`}
         date={date}
         night={night}
         pos={pos && { covers: pos.covers, reservations: pos.reservations }}

@@ -188,9 +188,14 @@ async function Lines() {
           )}
         </p>
       )}
-      {/* Keyed on the date, so a page kept from an earlier night starts
-          afresh. */}
-      <PrepList key={date} date={date} lines={lines} stale={stale} />
+      {/* Keyed on the date and the restaurant's createdAt, so a page kept
+          from an earlier night, or from before a reset, starts afresh. */}
+      <PrepList
+        key={`${tonight.createdAt.toISOString()} ${date}`}
+        date={date}
+        lines={lines}
+        stale={stale}
+      />
     </>
   );
 }
