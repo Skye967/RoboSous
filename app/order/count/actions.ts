@@ -280,7 +280,7 @@ export async function removePage(
 // left out; lines is how many lines were saved. A page whose photo is missing
 // from the store, or a PDF the API refuses, is named for the chef to retake or
 // remove. Any other Blob, network or API failure fails the whole read with Try
-// again rather than blaming a page; read.ts's client retries what can pass.
+// again rather than blaming a page; claude.ts's client retries what can pass.
 export async function readSheet(
   input: z.input<typeof read>,
 ): Promise<{ unreadable: number[]; lines: number } | Problem> {

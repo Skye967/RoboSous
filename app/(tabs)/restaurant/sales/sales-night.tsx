@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { type AccuracyRanges, nightAccuracy } from "@/lib/accuracy";
 import {
   CONDITIONS,
-  CsvPicker,
+  FilePicker,
   Jump,
   Stepper,
   WeatherCredit,
@@ -130,8 +130,9 @@ export function ImportCard({
           <p className="truncate font-semibold">{title}</p>
           <p className={smallCaption}>{detail}</p>
         </div>
-        <CsvPicker
+        <FilePicker
           label="Import CSV"
+          accept=".csv,text/csv"
           disabled={pending}
           onFile={(file) => {
             setConfirm(null);

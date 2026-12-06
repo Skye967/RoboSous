@@ -23,9 +23,21 @@ saved with Save item through the `saveGuideItem` Server Action and deleted, afte
 chef confirms, through `deleteGuideItem`, both in `app/order/guide/actions.ts`. A
 save steps back to Guide; a delete redirects there, replacing the deleted item's page
 in history. The vendor is picked or typed new, and found by name ignoring case.
-Import (`/order/guide/import`) reads a CSV in the browser: the chef picks the file,
-confirms which column is the name, vendor, unit and par, then reviews the new, updated
-and unchanged items (`import-review.tsx`) and can leave a new item out. Saving calls
+Import (`/order/guide/import`) takes a CSV, a PDF or a photo of the order guide. A CSV
+is read in the browser, and the chef confirms which column is the name, vendor, unit
+and par. A PDF or photo, made ready by `prepare` in `app/order/page-file.ts` as on
+Take inventory, is sent to the `readGuide` Server Action, which reads it through the
+Claude API (`readGuidePage` in `app/order/guide/read.ts`) and drops it, storing
+nothing; the `maxDuration` of `app/order/layout.tsx` gives it time for the model, and
+a read that runs past it is stopped first and the chef told so. The model
+reads each row's vendor from its column, the vendor heading it is under, or a guide's
+one supplier named in its title. The phone turns the rows into guide items
+(`guidePageItems` in `lib/guide-import.ts`): a row with no vendor takes the one
+another row of its name gives, else the guide's, while a new item with neither stops
+the import; a row that fails another check, such as one with no unit or no name, is
+left out and listed on the review; and a name read twice keeps its first imported row.
+Either way the chef then reviews the new, updated and unchanged items
+(`import-review.tsx`) and can leave a new item out. Saving calls
 `importGuide`, which merges the items again against the saved guide, so pars already
 in the guide stay as they are. Guide, Import and `importGuide` read the guide
 through `guideItems` in `app/order/guide/guide.ts`.
@@ -34,9 +46,9 @@ as `[id]` isn't known until the request.
 
 Count opens Take inventory (`app/order/count/take-inventory.tsx`): the chef
 photographs or uploads the count sheet a page at a time, and each page saves as it's
-picked. The phone redraws a photo as a JPEG at most 2400px on its long side, so it
-fits the Server Action body limit in `next.config.ts`; a PDF goes as it is, up to
-`MAX_PAGE_BYTES` in `lib/order.ts`. `addPage` and `retakePage` in
+picked. The phone redraws a photo as a JPEG at most 2400px on its long side
+(`prepare` in `app/order/page-file.ts`), so it fits the Server Action body limit in
+`next.config.ts`; a PDF goes as it is, up to `MAX_PAGE_BYTES` in `lib/order.ts`. `addPage` and `retakePage` in
 `app/order/count/actions.ts` store the page in the private Vercel Blob store and keep
 its blob url in today's `inventory_count.photos`, in page order, starting today's
 count as a draft with the first page; `removePage` takes a page's url out and deletes
@@ -57,9 +69,12 @@ chef leaves shows again on return, and one that finished meanwhile shows its res
 apart from opening the review. `readSheet` loads every page from Blob with `loadPage`,
 then sends them all to the Claude API at once through `readPage`, both in
 `app/order/count/read.ts`; a page is a photo or a PDF of one or more sheet pages.
+`readPage` and the guide import share the API call, `readFile` in
+`app/order/claude.ts`.
 `claude-opus-5-5` returns its rows as structured output: section, name, unit and the
-handwritten quantity read as best it can, or that a page can't be read. The Count
-page's `maxDuration` gives the action time for the model, and a read that runs past it
+handwritten quantity read as best it can, or that a page can't be read. The
+`maxDuration` of `app/order/layout.tsx`, which covers every order screen a read may
+be posted from, gives the action time for the model, and a read that runs past it
 fails with Try again. The key is `ANTHROPIC_API_KEY`, used only on the server.
 `mergePages` and `matchCountRows` turn the pages into one line per counted item,
 matched to the guide by name, and the lines replace the draft count's `count_line`

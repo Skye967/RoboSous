@@ -34,16 +34,11 @@ import {
   SheetContent,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { MAX_PAGE_BYTES, MAX_PAGE_MB } from "@/lib/order";
+import { isPdfFile, prepare } from "../page-file";
 import { addPage, readSheet, removePage, retakePage } from "./actions";
 import { CouldntRead, Reading } from "./read-sheet";
 
 type Result = Awaited<ReturnType<typeof removePage>>;
-
-// A photo is redrawn with its long side at most this many pixels, as a JPEG,
-// so it uploads in well under MAX_PAGE_BYTES on a weak signal and stays sharp
-// enough to read handwriting.
-const LONG_SIDE = 2400;
 
 // A page picked on the phone and not saved yet: its file as it will be sent
 // once prepare() is done with it, or why it can't be.
@@ -60,56 +55,6 @@ const tileButton = cn(
 const sheetButton =
   "flex min-h-14 items-center gap-3 rounded-xl border-[1.5px] bg-card px-4 text-[17px] font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
-// The phone's own browser rotates a photo by its EXIF tag as it decodes it,
-// and the redraw leaves the tag (and any location) behind.
-async function shrink(file: File): Promise<File> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, LONG_SIDE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/jpeg", 0.85),
-  );
-  // Freed now rather than when collected, as iOS limits the canvas memory a
-  // page holds at once.
-  canvas.width = canvas.height = 0;
-  if (!blob) throw new Error("The photo couldn't be redrawn.");
-  return new File([blob], "page.jpg", { type: "image/jpeg" });
-}
-
-// Some pickers give a PDF no type, or another name for it, so its name
-// counts too.
-function isPdfFile(file: File) {
-  return (
-    file.type === "application/pdf" ||
-    (!file.type.startsWith("image/") && /\.pdf$/i.test(file.name))
-  );
-}
-
-// The page as it is sent, or why it can't be. Anything that isn't a PDF is
-// tried as a photo, as some pickers give a photo no type.
-async function prepare(file: File): Promise<File | string> {
-  let page: File;
-  if (isPdfFile(file)) {
-    // Typed, as addPage checks the type.
-    page = new File([file], file.name, { type: "application/pdf" });
-  } else {
-    try {
-      page = await shrink(file);
-    } catch {
-      return file.type.startsWith("image/")
-        ? "That photo couldn't be opened. Try another."
-        : "Only a photo or a PDF can be added.";
-    }
-  }
-  return page.size > MAX_PAGE_BYTES
-    ? `That file is over ${MAX_PAGE_MB} MB.`
-    : page;
-}
-
 function pageForm(date: string, id: string, file: File, old?: string) {
   const form = new FormData();
   form.set("date", date);
@@ -119,6 +64,7 @@ function pageForm(date: string, id: string, file: File, old?: string) {
   return form;
 }
 
+const NOT_A_PAGE = "Only a photo or a PDF can be added.";
 const UNSENT = { error: "Couldn't add the page. Try again." };
 const UNREAD = { error: "Couldn't read the sheet. Try again." };
 
@@ -272,7 +218,7 @@ export function TakeInventory({
     const page = {
       id: crypto.randomUUID(),
       pdf: isPdfFile(file),
-      file: prepare(file),
+      file: prepare(file, NOT_A_PAGE),
     };
     startTransition(async () => {
       addSaving([page]);
@@ -314,7 +260,7 @@ export function TakeInventory({
     if (!sheet) return;
     const old = sheet.url;
     change(old, "Couldn't retake the page. Try again.", async () => {
-      const page = await prepare(file);
+      const page = await prepare(file, NOT_A_PAGE);
       if (typeof page === "string") return { error: page };
       return retakePage(pageForm(date, crypto.randomUUID(), page, old));
     });

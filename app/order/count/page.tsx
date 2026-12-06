@@ -7,11 +7,6 @@ import { demoRestaurant } from "@/lib/tonight";
 import { dayPhotos } from "./count";
 import { TakeInventory } from "./take-inventory";
 
-// Also the time limit of the page's Server Actions, so readSheet can wait on
-// the model; a read that runs past it fails and the chef sees Try again.
-// Change it with the client's options in read.ts.
-export const maxDuration = 300;
-
 export default function Count() {
   return (
     <Suspense fallback={<Placeholder cards={["h-22", "h-24", "h-48"]} />}>
