@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { readCsv } from "./csv";
 import {
   type GuideColumns,
+  type GuidePageRow,
   fileProblem,
   guessColumns,
+  guidePageItems,
   readGuideRows,
 } from "./guide-import";
 
@@ -143,6 +145,175 @@ describe("readGuideRows", () => {
     });
     const rows = Array.from({ length: 1001 }, (_, i) => `Item ${i},V,case,1`);
     expect(read(`Item,Vendor,Unit,Par\n${rows.join("\n")}\n`)).toEqual({
+      error: "The file has more than 1000 items.",
+    });
+  });
+});
+
+describe("guidePageItems", () => {
+  const row = (r: Partial<GuidePageRow>): GuidePageRow => ({
+    name: "Lemons",
+    vendor: "Valley Produce",
+    unit: "case",
+    par: null,
+    ...r,
+  });
+  const item = (name: string, unit = "case", par: number | null = null) => ({
+    name,
+    vendorName: "Valley Produce",
+    unit,
+    par,
+  });
+  const guide = [{ name: "Limes", vendorName: "Valley Produce" }];
+
+  it("trims each field and keeps the rows' order and pars", () => {
+    expect(
+      guidePageItems(
+        [
+          row({ name: " Lemons ", vendor: " Valley Produce ", unit: " case " }),
+          row({ name: "Kale", unit: "bunch", par: 4 }),
+        ],
+        [],
+      ),
+    ).toEqual({
+      items: [item("Lemons"), item("Kale", "bunch", 4)],
+      leftOut: [],
+    });
+  });
+
+  it("leaves out a row without a name", () => {
+    expect(guidePageItems([row({ name: " " }), row({})], [])).toEqual({
+      items: [item("Lemons")],
+      leftOut: [{ name: "A row with no name", problem: "the name is blank." }],
+    });
+  });
+
+  it("gives a row with no vendor the one its name has later in the file", () => {
+    expect(
+      guidePageItems([row({ vendor: null }), row({ unit: "each" })], []),
+    ).toEqual({
+      items: [item("Lemons"), item("Lemons", "each")],
+      leftOut: [],
+    });
+  });
+
+  it("lists a row with no name even beside an item named like it", () => {
+    expect(
+      guidePageItems(
+        [row({ name: " " }), row({ name: "A row with no name" })],
+        [],
+      ),
+    ).toEqual({
+      items: [item("A row with no name")],
+      leftOut: [{ name: "A row with no name", problem: "the name is blank." }],
+    });
+  });
+
+  it("lists a name left out twice once", () => {
+    expect(
+      guidePageItems(
+        [
+          row({}),
+          row({ name: "Kale", unit: null }),
+          row({ name: "kale ", unit: null }),
+        ],
+        [],
+      ),
+    ).toEqual({
+      items: [item("Lemons")],
+      leftOut: [{ name: "Kale", problem: "the unit is blank." }],
+    });
+  });
+
+  it("keeps a repeated name's rows for mergeOrderGuide", () => {
+    expect(
+      guidePageItems(
+        [
+          row({ unit: null }),
+          row({}),
+          row({ name: "LEMONS", vendor: null }),
+          row({ name: "lemons", unit: "each" }),
+        ],
+        [],
+      ),
+    ).toEqual({
+      items: [item("Lemons"), item("LEMONS"), item("lemons", "each")],
+      leftOut: [],
+    });
+  });
+
+  it("gives a row with no vendor the guide's, by name ignoring case", () => {
+    expect(
+      guidePageItems([row({ name: "LIMES ", vendor: null })], guide),
+    ).toEqual({ items: [item("LIMES")], leftOut: [] });
+  });
+
+  it("stops at a new item with no vendor, even with rows left out", () => {
+    for (const vendor of [null, " "]) {
+      expect(
+        guidePageItems(
+          [
+            row({ name: "Kale", unit: null }),
+            row({ name: "Shallots", vendor }),
+          ],
+          guide,
+        ),
+      ).toEqual({
+        error:
+          "Shallots: no vendor shown for it. Import a file or photo that shows each item's vendor.",
+      });
+    }
+  });
+
+  it("leaves out a row that fails a check, in order, and keeps the rest", () => {
+    expect(
+      guidePageItems(
+        [
+          row({ name: "Kale", unit: null }),
+          row({}),
+          row({ name: "a".repeat(81) }),
+          row({ name: "Mint", par: -1 }),
+          row({ name: "Sage", par: 1000000 }),
+          // A misread line with no vendor or unit is left out, not a stop.
+          row({ name: "Total", vendor: null, unit: null }),
+        ],
+        [],
+      ),
+    ).toEqual({
+      items: [item("Lemons")],
+      leftOut: [
+        { name: "Kale", problem: "the unit is blank." },
+        { name: "a".repeat(81), problem: "the name is over 80 characters." },
+        { name: "Mint", problem: "par must be a number from 0 to 999999." },
+        { name: "Sage", problem: "par must be a number from 0 to 999999." },
+        { name: "Total", problem: "the unit is blank." },
+      ],
+    });
+  });
+
+  it("says nothing could be imported when every row is left out", () => {
+    expect(
+      guidePageItems(
+        [row({ unit: null }), row({ name: "Kale", unit: " " })],
+        [],
+      ),
+    ).toEqual({
+      error:
+        "No item in the file could be imported. Lemons: the unit is blank.",
+    });
+  });
+
+  it("refuses no items or too many, counting only the items", () => {
+    expect(guidePageItems([], [])).toEqual({
+      error: "The file has no items.",
+    });
+    const rows = Array.from({ length: 1000 }, (_, i) =>
+      row({ name: `Item ${i}` }),
+    );
+    expect(guidePageItems([...rows, row({ unit: null })], [])).toMatchObject({
+      leftOut: [{ name: "Lemons" }],
+    });
+    expect(guidePageItems([...rows, row({})], [])).toEqual({
       error: "The file has more than 1000 items.",
     });
   });

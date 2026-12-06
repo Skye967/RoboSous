@@ -3,7 +3,7 @@
 import { useLayoutEffect, useState } from "react";
 import { cn } from "cn";
 import {
-  CsvPicker,
+  FilePicker,
   caption,
   errorText,
   overline,
@@ -18,46 +18,117 @@ import { type Row, headerLabel, readCsv } from "@/lib/csv";
 import {
   COLUMNS,
   type GuideColumns,
+  type LeftOut,
   fileProblem,
   guessColumns,
+  guidePageItems,
   readGuideRows,
 } from "@/lib/guide-import";
 import type { GuideItem } from "@/lib/order";
+import { prepare } from "../../page-file";
+import { ReadingProgress } from "../../reading-progress";
+import { readGuide } from "../actions";
 import { ImportReview } from "./import-review";
 
-// Far above any order guide's CSV; it keeps a wrong file from tying up the
-// phone while it is read.
+// Far above any order guide's CSV; it keeps a wrong CSV from tying up the
+// phone while it is read. A PDF or photo is held to MAX_PAGE_BYTES instead.
 const MAX_FILE_BYTES = 1_000_000;
 
-type Picked = {
-  file: string;
-  headers: string[];
-  rows: Row[];
-  // The header picked for each column; par's null is no par column, and
-  // undefined is not picked yet.
-  columns: Partial<GuideColumns>;
-  // The file's items once the columns are confirmed, shown for review.
-  items?: Omit<GuideItem, "id">[];
-};
+// How far the import has got: a PDF or photo being read by the model, a CSV
+// (by file name) with its header and rows, or a PDF or photo read into
+// items.
+type Picked =
+  | { kind: "reading" }
+  | {
+      kind: "csv";
+      file: string;
+      headers: string[];
+      rows: Row[];
+      // The header picked for each column; par's null is no par column, and
+      // undefined is not picked yet.
+      columns: Partial<GuideColumns>;
+      // The file's items once its columns are confirmed, shown for review.
+      items?: Omit<GuideItem, "id">[];
+    }
+  | {
+      kind: "read";
+      file: string;
+      items: Omit<GuideItem, "id">[];
+      // The rows that couldn't be imported.
+      leftOut: LeftOut[];
+    };
 
-// The CSV import: the chef picks a file, confirms which of its columns is
-// which, then reviews the changes (ImportReview) and saves them.
+const UNREAD = "Couldn't read the file. Try again.";
+
+const CSV_TYPES = ["text/csv", "text/comma-separated-values"];
+
+// Some pickers type a CSV as a spreadsheet, so its name counts too.
+function isCsvFile(file: File) {
+  return CSV_TYPES.includes(file.type) || /\.csv$/i.test(file.name);
+}
+
+// The import: the chef picks a CSV, a PDF or a photo of the order guide. A
+// CSV's columns are confirmed by the chef; a PDF or photo is read by the
+// model (readGuide). Then the chef reviews the changes (ImportReview) and
+// saves them.
 export function ImportFlow({ guide }: { guide: GuideItem[] }) {
   const [picked, setPicked] = useState<Picked | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Next can keep this screen's state when the chef leaves it, so it starts
-  // again from the file on leaving.
+  // again from the file on leaving. A read still running is kept, so it
+  // can't be started twice, and its review is there on return; if Next drops
+  // the screen meanwhile, the read is lost and the chef picks the file again.
   useLayoutEffect(
     () => () => {
-      setPicked(null);
+      setPicked((picked) => (picked?.kind === "reading" ? picked : null));
       setError(null);
     },
     [],
   );
 
+  // Not awaited inside a transition: a tab tapped while an async transition
+  // is pending joins it and waits, so the chef couldn't leave until the read
+  // was done.
+  // Reading starts before the photo is redrawn, so the picker is off while
+  // it is.
+  async function read(file: File) {
+    setPicked({ kind: "reading" });
+    const page = await prepare(
+      file,
+      "Only a CSV, a PDF or a photo can be imported.",
+    );
+    if (typeof page === "string") {
+      setPicked(null);
+      setError(page);
+      return;
+    }
+    const form = new FormData();
+    form.set("file", page);
+    let result: Awaited<ReturnType<typeof readGuide>>;
+    try {
+      result = await readGuide(form);
+    } catch {
+      // The request itself failed, such as on a dropped connection or after
+      // a deploy replaced the action.
+      result = { error: UNREAD };
+    }
+    const items =
+      "error" in result ? result : guidePageItems(result.rows, guide);
+    if ("error" in items) {
+      setPicked(null);
+      setError(items.error);
+    } else {
+      setPicked({ kind: "read", file: file.name, ...items });
+    }
+  }
+
   async function choose(file: File) {
     setError(null);
+    if (!isCsvFile(file)) {
+      await read(file);
+      return;
+    }
     if (file.size > MAX_FILE_BYTES) {
       setError("That file is too big to import.");
       return;
@@ -78,6 +149,7 @@ export function ImportFlow({ guide }: { guide: GuideItem[] }) {
     }
     const guess = guessColumns(csv.headers);
     setPicked({
+      kind: "csv",
       file: file.name,
       ...csv,
       // A file with no par column is read without one unless the chef picks
@@ -86,18 +158,34 @@ export function ImportFlow({ guide }: { guide: GuideItem[] }) {
     });
   }
 
-  if (picked?.items) {
+  if (picked?.kind === "read") {
     return (
       <ImportReview
         fileName={picked.file}
         guide={guide}
         items={picked.items}
+        leftOut={picked.leftOut}
+        backLabel="Choose another file"
+        onBack={() => setPicked(null)}
+      />
+    );
+  }
+
+  if (picked?.kind === "csv" && picked.items) {
+    return (
+      <ImportReview
+        fileName={picked.file}
+        guide={guide}
+        items={picked.items}
+        leftOut={[]}
+        backLabel="Match columns again"
         onBack={() => setPicked({ ...picked, items: undefined })}
       />
     );
   }
 
-  if (!picked) {
+  if (picked?.kind !== "csv") {
+    const reading = picked?.kind === "reading";
     return (
       <>
         <header className="flex flex-col gap-1">
@@ -106,14 +194,24 @@ export function ImportFlow({ guide }: { guide: GuideItem[] }) {
             Import order guide
           </h1>
           <p className={cn(caption, "pt-1")}>
-            A CSV of your order guide, one row per item, with its name, vendor
-            and unit, and its par if you keep one. Your pars stay the same.
+            A CSV, PDF or photo of your order guide, with each item&apos;s name,
+            vendor and unit, and its par if you keep one. Your pars stay the
+            same.
           </p>
         </header>
-        <CsvPicker
-          label="Choose CSV file"
+        <FilePicker
+          label="Choose file"
+          accept={[".csv", ...CSV_TYPES, "application/pdf", "image/*"].join(
+            ",",
+          )}
+          disabled={reading}
           onFile={(file) => void choose(file)}
         />
+        {reading && (
+          <ReadingProgress status="Reading your order guide">
+            Usually takes under a minute, longer for a long guide.
+          </ReadingProgress>
+        )}
         {error && (
           <p role="alert" className={errorText}>
             {error}
@@ -129,13 +227,13 @@ export function ImportFlow({ guide }: { guide: GuideItem[] }) {
     setPicked({ ...picked, columns: { ...columns, [key]: header } });
   };
   const next = () => {
-    const read = readGuideRows(picked.rows, columns);
-    if ("error" in read) {
-      setError(read.error);
+    const rows = readGuideRows(picked.rows, columns);
+    if ("error" in rows) {
+      setError(rows.error);
       return;
     }
     setError(null);
-    setPicked({ ...picked, items: read.items });
+    setPicked({ ...picked, items: rows.items });
   };
 
   return (

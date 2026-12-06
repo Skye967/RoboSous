@@ -14,12 +14,22 @@ import {
 } from "@/db/schema";
 import { businessDate } from "@/lib/business-date";
 import { uniqueViolation } from "@/lib/db-errors";
-import { MAX_ROWS } from "@/lib/guide-import";
-import { type GuideItem, MAX_TEXT, PAR_LIMIT, orderAmount } from "@/lib/order";
+import { type GuidePageRow, MAX_ROWS } from "@/lib/guide-import";
+import {
+  type GuideItem,
+  MAX_PAGE_BYTES,
+  MAX_PAGE_MB,
+  MAX_TEXT,
+  PAGE_TYPES,
+  PAR_LIMIT,
+  type PageType,
+  orderAmount,
+} from "@/lib/order";
 import { key, mergeOrderGuide } from "@/lib/order-merge";
 import { TIME_ZONE } from "@/lib/time-zone";
 import { demoRestaurant } from "@/lib/tonight";
 import { guideItems } from "./guide";
+import { readGuidePage } from "./read";
 
 const text = z.string().trim().min(1).max(MAX_TEXT);
 // Ids are int4 in the database.
@@ -315,6 +325,64 @@ export async function deleteGuideItem(
   revalidatePath("/order", "layout");
   // Outside the try: redirect throws to make Next navigate.
   redirect("/order/guide", RedirectType.replace);
+}
+
+const guideFile = z.object({
+  file: z
+    .file()
+    .max(MAX_PAGE_BYTES)
+    .mime(Object.keys(PAGE_TYPES) as PageType[]),
+});
+
+// How long readGuide gives the read, in ms: short of the maxDuration of
+// app/order/layout.tsx, so a read that runs past it is stopped and the chef
+// told so, rather than the action being cut off with Try again.
+const GUIDE_TIME = 270_000;
+
+// Reads an order guide's PDF or photo into its rows, or says why it can't.
+// The file is read and dropped, not stored. The phone turns the rows into
+// guide items for the review (guidePageItems), and importGuide checks them
+// again when they're saved.
+export async function readGuide(
+  form: FormData,
+): Promise<{ rows: GuidePageRow[] } | { error: string }> {
+  const signal = AbortSignal.timeout(GUIDE_TIME);
+  const parsed = guideFile.safeParse(Object.fromEntries(form));
+  if (!parsed.success) {
+    return {
+      error: `Only a photo or a PDF under ${MAX_PAGE_MB} MB can be read.`,
+    };
+  }
+  const { file } = parsed.data;
+  const type = PAGE_TYPES[file.type as PageType].block;
+  try {
+    if (!(await demoRestaurant())) return { error: "No restaurant yet." };
+    const rows = await readGuidePage(
+      {
+        type,
+        data: Buffer.from(await file.arrayBuffer()).toString("base64"),
+      },
+      signal,
+    );
+    if (rows) return { rows };
+    return {
+      error:
+        type === "image"
+          ? "Couldn't read an order guide from that photo. Try a clearer one, or a CSV of your guide."
+          : "Couldn't read an order guide from that PDF. Try a CSV of your guide, or photos of its pages one at a time.",
+    };
+  } catch (error) {
+    console.error("Reading the order guide failed:", error);
+    if (signal.aborted) {
+      return {
+        error:
+          type === "image"
+            ? "Reading that photo took too long. Try again, or import a CSV of your guide."
+            : "Reading that PDF took too long. Try again, or import a CSV of your guide or photos of its pages one at a time.",
+      };
+    }
+    return { error: "Couldn't read the file. Try again." };
+  }
 }
 
 const importSchema = z

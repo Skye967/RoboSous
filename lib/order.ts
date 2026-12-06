@@ -14,17 +14,17 @@ export function orderAmount(par: number | null, count: number): number | null {
 export const MAX_TEXT = 80;
 export const PAR_LIMIT = 1000000;
 
-// A count sheet's pages. Each photo or PDF is held under MAX_PAGE_BYTES, which
-// leaves room for the rest of the upload within serverActions.bodySizeLimit
-// in next.config.ts and Vercel's 4.5 MB request limit. A count holds up to
-// MAX_PAGES.
+// A count sheet's pages, and an imported order guide's PDF or photo. Each
+// photo or PDF is held under MAX_PAGE_BYTES, which leaves room for the rest of
+// the upload within serverActions.bodySizeLimit in next.config.ts and
+// Vercel's 4.5 MB request limit. A count holds up to MAX_PAGES.
 export const MAX_PAGE_MB = 4;
 export const MAX_PAGE_BYTES = MAX_PAGE_MB * 1_000_000;
 export const MAX_PAGES = 10;
 
-// The file types a page can be: the phone redraws every photo as a JPEG
-// before sending it. Each has its stored file's extension and the content
-// block the Claude API is sent it as.
+// The file types a page or an imported guide can be: the phone redraws every
+// photo as a JPEG before sending it. Each has a stored page's extension and
+// the content block the Claude API is sent it as.
 export const PAGE_TYPES = {
   "image/jpeg": { extension: "jpg", block: "image" },
   "application/pdf": { extension: "pdf", block: "document" },

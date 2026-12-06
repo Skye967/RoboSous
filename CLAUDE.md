@@ -86,9 +86,10 @@ locally. The store is private, so the browser shows a photo only through
 `app/order/count/photo/route.ts`, never by its blob url; on the server,
 `app/order/count/read.ts` loads each page from Blob to read it.
 
-The count sheet is read by the Claude API through `@anthropic-ai/sdk`, in
-`app/order/count/read.ts`, with `ANTHROPIC_API_KEY` from `.env.local` locally and the
-Vercel project's environment variables elsewhere. The key is server-side only: never
+Count sheets, and an order guide imported as a PDF or photo, are read by the Claude
+API through `@anthropic-ai/sdk`, in `app/order/claude.ts` (called by
+`app/order/count/read.ts` and `app/order/guide/read.ts`), with `ANTHROPIC_API_KEY`
+from `.env.local` locally and the Vercel project's environment variables elsewhere. The key is server-side only: never
 a `NEXT_PUBLIC_` variable, and never imported into client code. Check model and SDK
 usage against the `claude-api` skill when changing it.
 

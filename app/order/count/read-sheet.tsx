@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cn } from "cn";
 import { caption, overline, stickyFooter } from "@/app/(tabs)/shared";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ReadingProgress } from "../reading-progress";
 
 // The count sheet's screens while it is read and after a page can't be read,
 // shown by TakeInventory in place of its own.
@@ -35,8 +36,7 @@ function Paper({ label, children }: { label: string; children: ReactNode }) {
 }
 
 // Reading your sheet: the first page with a band passing down it until the
-// read is done. One Server Action reads every page at once, so there's no
-// progress to show page by page.
+// read is done.
 export function Reading({
   pages,
   children,
@@ -57,17 +57,11 @@ export function Reading({
           className="absolute inset-x-0 -top-14 h-14 border-b-2 border-primary bg-linear-to-b from-transparent via-primary/15 to-transparent motion-safe:animate-sweep"
         />
       </Paper>
-      <div className="flex flex-col gap-2 pt-1.5">
-        <p role="status" className="text-lg leading-6 font-semibold">
-          {pages === 1 ? "Reading your page" : `Reading ${pages} pages`}
-        </p>
-        <div
-          role="progressbar"
-          aria-label="Reading your sheet"
-          className="h-2 animate-shimmer rounded-full bg-linear-to-r from-muted via-primary/40 to-muted bg-size-[200%_100%] motion-reduce:animate-none motion-reduce:bg-muted motion-reduce:bg-none"
-        />
-        <p className={caption}>Usually takes about 20 seconds.</p>
-      </div>
+      <ReadingProgress
+        status={pages === 1 ? "Reading your page" : `Reading ${pages} pages`}
+      >
+        Usually takes about 20 seconds.
+      </ReadingProgress>
     </div>
   );
 }

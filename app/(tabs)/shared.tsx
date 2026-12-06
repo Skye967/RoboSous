@@ -38,7 +38,7 @@ export const tapTarget =
   "relative after:absolute after:inset-[min(0px,calc(50%_-_1.75rem))]";
 // buttonVariants' outline button at the screens' 48px height, with
 // tapTarget, as Today's Adjust tonight, Prep's Done, the order guide's
-// Import and CsvPicker.
+// Import and FilePicker.
 export const outlineButton = cn(
   buttonVariants({ variant: "outline" }),
   tapTarget,
@@ -294,16 +294,20 @@ export function NoRestaurant({ to = "see tonight" }: { to?: string }) {
   );
 }
 
-// A button that opens the file picker for a CSV, as Sales' Import CSV and the
-// order guide's Import. The input is sr-only rather than hidden, so it stays
-// reachable by keyboard; the label shows its focus. It is rendered from client
-// components, which pass onFile.
-export function CsvPicker({
+// A button that opens the file picker for the types in accept, as Sales'
+// Import CSV and the order guide's Import. The input is sr-only rather than
+// hidden, so it stays reachable by keyboard; the label shows its focus.
+// Disabled, it stays focusable, so focus isn't dropped while a file it gave
+// is read, but won't open the picker. It is rendered from client components,
+// which pass onFile.
+export function FilePicker({
   label,
+  accept,
   disabled = false,
   onFile,
 }: {
   label: string;
+  accept: string;
   disabled?: boolean;
   onFile: (file: File) => void;
 }) {
@@ -318,15 +322,18 @@ export function CsvPicker({
       {label}
       <input
         type="file"
-        accept=".csv,text/csv"
-        disabled={disabled}
+        accept={accept}
+        aria-disabled={disabled}
         className="sr-only"
+        onClick={(event) => {
+          if (disabled) event.preventDefault();
+        }}
         onChange={(event) => {
           const input = event.currentTarget;
           const file = input.files?.[0];
           // Cleared so picking the same file again still fires change.
           input.value = "";
-          if (file) onFile(file);
+          if (file && !disabled) onFile(file);
         }}
       />
     </label>

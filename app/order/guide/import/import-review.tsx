@@ -14,27 +14,35 @@ import {
   overline,
   resetButton,
   sageChip,
+  section,
   stickyFooter,
 } from "@/app/(tabs)/shared";
 import { Button } from "@/components/ui/button";
+import type { LeftOut } from "@/lib/guide-import";
 import type { GuideItem } from "@/lib/order";
 import { key, mergeOrderGuide } from "@/lib/order-merge";
 import { importGuide } from "../actions";
 
 // The import sorted against the guide (mergeOrderGuide), as importGuide will
 // save it: new items, each of which the chef can leave out, items whose unit
-// or vendor changes, and a count of the unchanged. The items are sent spelled
-// as shown, so importGuide's merge of them spells them the same. Saving steps
+// or vendor changes, and a count of the unchanged. leftOut, the rows of a PDF
+// or photo that couldn't be imported, are listed under the counts, before any
+// item, so the chef sees them before saving. The items are sent spelled as
+// shown, so importGuide's merge of them spells them the same. Saving steps
 // back to the guide.
 export function ImportReview({
   fileName,
   guide,
   items,
+  leftOut,
+  backLabel,
   onBack,
 }: {
   fileName: string;
   guide: GuideItem[];
   items: Omit<GuideItem, "id">[];
+  leftOut: LeftOut[];
+  backLabel: string;
   onBack: () => void;
 }) {
   const router = useRouter();
@@ -108,6 +116,23 @@ export function ImportReview({
           {unchanged.length} unchanged
         </span>
       </div>
+
+      {leftOut.length > 0 && (
+        <section aria-label="Items left out" className={section}>
+          <p className="font-semibold">
+            Left out {leftOut.length} {leftOut.length === 1 ? "item" : "items"}{" "}
+            that couldn&apos;t be imported
+          </p>
+          <ul className={cn(caption, "flex flex-col gap-1 break-words")}>
+            {leftOut.map(({ name, problem }, i) => (
+              <li key={i}>
+                {name}: {problem}
+              </li>
+            ))}
+          </ul>
+          <p className={caption}>Add or edit them on the order guide.</p>
+        </section>
+      )}
 
       {added.length > 0 && (
         <section
@@ -191,7 +216,10 @@ export function ImportReview({
       )}
 
       {added.length + updated.length === 0 && (
-        <p className={caption}>Your order guide already matches this file.</p>
+        <p className={caption}>
+          Your order guide already matches{" "}
+          {leftOut.length > 0 ? "the rest of this file" : "this file"}.
+        </p>
       )}
 
       <button
@@ -200,7 +228,7 @@ export function ImportReview({
         disabled={pending || done}
         className={cn(resetButton, "self-start disabled:opacity-50")}
       >
-        Match columns again
+        {backLabel}
       </button>
 
       <div className={stickyFooter}>
