@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { del, put } from "@vercel/blob";
+import { put } from "@vercel/blob";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
@@ -19,7 +19,7 @@ import { matchCountRows, mergePages } from "@/lib/order-merge";
 import { TIME_ZONE } from "@/lib/time-zone";
 import { demoRestaurant } from "@/lib/tonight";
 import { guideItems } from "../guide/guide";
-import { dayCount, dayPhotos } from "./count";
+import { dayCount, dayPhotos, drop } from "./count";
 import { loadPage, readPage } from "./read";
 
 const page = z.object({
@@ -157,16 +157,6 @@ async function changePhotos(
     }
     return null;
   });
-}
-
-// Deletes blobs no count holds any more. A failure only leaves them in the
-// store, so it is logged rather than shown.
-async function drop(urls: string[]) {
-  try {
-    await del(urls);
-  } catch (error) {
-    console.error("Deleting count photos failed:", error);
-  }
 }
 
 // Adds a page of tonight's count sheet, a photo or PDF, after the pages

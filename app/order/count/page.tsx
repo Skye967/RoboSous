@@ -29,6 +29,14 @@ async function Loaded() {
   const date = businessDate(new Date(), TIME_ZONE);
   const photos = await dayPhotos(place.id, date);
   // Keyed by the day, so a new business day starts the screen afresh: a
-  // read's result, or a page that didn't upload, is the day before's.
-  return <TakeInventory key={date} date={date} photos={photos} />;
+  // read's result, or a page that didn't upload, is the day before's. Keyed
+  // by the restaurant's createdAt too, as those belong to a count a reset
+  // cleared.
+  return (
+    <TakeInventory
+      key={`${place.createdAt.toISOString()} ${date}`}
+      date={date}
+      photos={photos}
+    />
+  );
 }

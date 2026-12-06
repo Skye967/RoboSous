@@ -67,17 +67,25 @@ older one is skipped without an error.
 The app connects through `db/index.ts` on Neon's pooled `DATABASE_URL`; the scripts
 in `db/` connect through `db/direct.ts` on the unpooled `DATABASE_URL_UNPOOLED`.
 
-`bun run db:seed` runs `db/seed.ts`, which loads the demo bistro: its recipes, dishes
-and components, and the `NIGHTS` nights (in `db/seed.ts`) before the day it runs, with
-their sales and, from the second night on, the forecast the app would have saved. It
-also loads the order tool's guide, `SHEET` in `db/seed.ts`, and the counts and order
-lines of the `ORDER_DAYS` business days before today's business date (`businessDate`
-in `lib/business-date.ts`). Like `db:migrate` it reads `.env.local`, so by default it
-writes to the shared live database. It skips the bistro if a restaurant already
-exists, and the order guide and history if the restaurant has a vendor or a submitted
-count; to load it into another database, set `DATABASE_URL_UNPOOLED` in your shell. A
-database seeded before the seed saved forecasts has none for its past nights, so
-Sales' accuracy chart starts from the first night saved through Adjust.
+`bun run db:seed` runs `db/seed.ts`, which loads the demo bistro through `seedDemo` in
+`db/demo.ts`: its recipes, dishes and components, and the `NIGHTS` nights (in
+`db/demo.ts`) before the day it runs, with their sales and, from the second night on,
+the forecast the app would have saved. It also loads the order tool's guide, `SHEET` in
+`db/demo.ts`, and the counts and order lines of the `ORDER_DAYS` business days before
+today's business date (`businessDate` in `lib/business-date.ts`). Like `db:migrate`
+it reads `.env.local`, so by default it writes to the shared live database. It skips
+the bistro if a restaurant already exists, and the order guide and history if the
+restaurant has a vendor or a submitted count; to load it into another database, set
+`DATABASE_URL_UNPOOLED` in your shell. A database seeded before the seed saved
+forecasts has none for its past nights, so Sales' accuracy chart starts from the first
+night saved through Adjust.
+
+Restaurant → Settings → Reset demo (`resetDemo` in
+`app/(tabs)/restaurant/settings/actions.ts`) empties every table and reseeds through
+`seedDemo` in one transaction, dated from the day it's pressed, then deletes the photos
+the cleared counts held from Blob. It refuses a reset within five minutes of the
+restaurant's `created_at` (every reset recreates the restaurant). It runs on the shared
+database and Blob store, so it clears local and preview data too.
 
 Count sheet photos are kept in a private Vercel Blob store through `@vercel/blob`,
 which signs in with `VERCEL_OIDC_TOKEN` and `BLOB_STORE_ID` from `.env.local`. The
@@ -112,10 +120,10 @@ second caller needs it. Don't add a dependency for something a few lines would d
 - **Database access only through Drizzle**, which parameterises every query. No string-built
   SQL.
 - **Server-only code stays on the server.** Modules that touch the database or secrets
-  import `server-only`, so a client import fails the build. `db/connect.ts` and
-  `db/direct.ts` can't, because the Bun scripts in `db/` load them. The app reaches
-  `db/connect.ts` only through `db/index.ts`, which does, and never imports
-  `db/direct.ts`.
+  import `server-only`, so a client import fails the build. `db/connect.ts`,
+  `db/direct.ts` and `db/demo.ts` can't, because the Bun scripts in `db/` load them.
+  The app reaches `db/connect.ts` only through `db/index.ts`, which does, and never
+  imports `db/direct.ts`.
 - **Errors shown to users carry no internals** — no stack traces, SQL or env values.
 
 ## Secrets

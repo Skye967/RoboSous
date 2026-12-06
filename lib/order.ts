@@ -32,7 +32,7 @@ export const PAGE_TYPES = {
 export type PageType = keyof typeof PAGE_TYPES;
 
 // The units a chef picks from, with their plural; mirrors GuideRow's unit in
-// db/seed.ts. An item can have another unit, such as an imported one, which
+// db/demo.ts. An item can have another unit, such as an imported one, which
 // reads the same for one or several.
 export const UNITS: Record<string, string> = {
   case: "cases",

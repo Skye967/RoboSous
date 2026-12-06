@@ -1,15 +1,19 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { after } from "next/server";
+import { eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { restaurant } from "@/db/schema";
+import { lockSeed, seedDemo } from "@/db/demo";
+import { inventoryCount, restaurant } from "@/db/schema";
+import { drop } from "@/app/order/count/count";
 import { demoRestaurant } from "@/lib/tonight";
 import {
   FAILED,
   INVALID,
   NO_RESTAURANT,
+  RESET_FAILED,
   type Result,
   hasFields,
 } from "../shared";
@@ -60,5 +64,49 @@ export async function saveRestaurant(
     revalidatePath("/");
     revalidatePath("/adjust");
   }
+  return null;
+}
+
+const JUST_RESET = {
+  error: "The demo was just reset. Try again in a few minutes.",
+};
+
+// Puts the demo back as db:seed loads it, dated from today, for everyone:
+// it empties every table and reseeds in one transaction, so a visitor never
+// sees it half-empty and a failed seed leaves the old demo in place. Every
+// table hangs off restaurant by a foreign key, so truncating it with cascade
+// empties them all, and restart identity gives the reseed the ids a fresh
+// seed has. The action is public, so a reset within five minutes of the
+// restaurant's created_at (every reset recreates the restaurant) is refused,
+// and the screen refreshed, as someone else has just reset it. The photos the
+// cleared counts held are deleted from Blob after the commit, by their urls:
+// listing the store would count against the Hobby plan's Blob operations,
+// and a delete is free. Null when reset.
+export async function resetDemo(): Promise<Result> {
+  let photos: string[] | null;
+  try {
+    photos = await db.transaction(async (tx) => {
+      await lockSeed(tx);
+      const [recent] = await tx
+        .select({ id: restaurant.id })
+        .from(restaurant)
+        .where(gt(restaurant.createdAt, sql`now() - interval '5 minutes'`))
+        .limit(1);
+      if (recent) return null;
+      const counts = await tx
+        .select({ photos: inventoryCount.photos })
+        .from(inventoryCount);
+      await tx.execute(sql`truncate ${restaurant} restart identity cascade`);
+      await seedDemo(tx);
+      return counts.flatMap((count) => count.photos);
+    });
+  } catch (error) {
+    console.error("Resetting the demo failed:", error);
+    return RESET_FAILED;
+  }
+
+  revalidatePath("/", "layout");
+  if (!photos) return JUST_RESET;
+  if (photos.length > 0) after(() => drop(photos));
   return null;
 }

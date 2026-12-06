@@ -1,4 +1,5 @@
 import "server-only";
+import { del } from "@vercel/blob";
 import { and, asc, eq } from "drizzle-orm";
 import { type Transaction, db } from "@/db";
 import { countLine, inventoryCount } from "@/db/schema";
@@ -55,4 +56,15 @@ export async function dayLines(restaurantId: number, date: string) {
       ),
     )
     .orderBy(asc(countLine.position));
+}
+
+// Deletes blobs no count holds any more. A failure only leaves them in the
+// store, so it is logged rather than shown. Kept out of the "use server"
+// files, where an export would be a public action.
+export async function drop(urls: string[]) {
+  try {
+    await del(urls);
+  } catch (error) {
+    console.error("Deleting count photos failed:", error);
+  }
 }

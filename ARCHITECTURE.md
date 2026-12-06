@@ -129,7 +129,15 @@ Prep, which read the active recipes, and Restaurant's Dishes. Settings
 zip in plain 5-digit form. A zip change revalidates Today and Adjust, whose weather is
 fetched by it; once tonight's row holds its weather, that saved weather keeps winning,
 so a new zip shows from the next night. Breakfast and Lunch show as Coming soon; dinner
-is the only service.
+is the only service. Settings' Reset demo asks first, as the demo is public and the
+reset is for everyone, then `resetDemo` puts the demo back as a fresh seed has it, dated
+from today. One transaction takes the seed's lock, refuses a reset within five minutes
+of the restaurant's `created_at` (every reset recreates the restaurant), reads every
+count's photo urls, empties every table with `truncate restaurant restart identity
+cascade` (each table hangs off `restaurant` by a foreign key) and reseeds through
+`seedDemo`; a failed seed rolls back to the old demo. After the commit, or a refusal,
+it revalidates every screen, and after the commit it deletes the cleared photos from
+Blob by url, without listing the store.
 
 The prep tool's screens Today (`/`), Count, Prep and Restaurant sit in the
 `app/(tabs)` route group, whose layout adds the prep tab bar. Today shows tonight's
@@ -205,8 +213,10 @@ shadcn/ui components are in `components/ui`. Drizzle is set up for Neon Postgres
 schema is `db/schema.ts`, drizzle-kit generates migrations from it into `drizzle/`
 (configured in `drizzle.config.ts`), and `db/migrate.ts` applies them; both it and
 `db/seed.ts`, which loads the demo bistro and its order guide and history, connect
-through `db/direct.ts`, on the unpooled URL. All the tables are in `db/schema.ts`, and
-their migrations in `drizzle/`.
+through `db/direct.ts`, on the unpooled URL. The seed's data and `seedDemo`, which
+loads it, are in `db/demo.ts`, which opens no connection: `db/seed.ts` and Settings'
+`resetDemo`, on the app's pooled connection, both call it. All the tables are in
+`db/schema.ts`, and their migrations in `drizzle/`.
 The app connects through `db/index.ts`, on Neon's pooled `DATABASE_URL`, and imports
 `server-only`. `lib/tonight.ts` reads tonight for prep Today, Adjust, Count and Prep;
 `app/(tabs)/error.tsx` stands in for a prep tab's screen that fails to load, and
