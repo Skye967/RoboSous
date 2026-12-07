@@ -1,4 +1,4 @@
-import { type GuideItem, UNITS } from "./order";
+import { type GuideItem, UNITS, round6 } from "./order";
 
 // Names are trimmed, and matched ignoring case as the lower(name) unique
 // indexes on vendor, guide_item and count_line in db/schema.ts compare them;
@@ -38,7 +38,7 @@ export function mergePages(
     if (row.quantity === null || name === "") continue;
     const line = lines.get(key(name));
     if (line) {
-      line.quantity = Math.round((line.quantity + row.quantity) * 1e6) / 1e6;
+      line.quantity = round6(line.quantity + row.quantity);
       continue;
     }
     lines.set(key(name), {
@@ -125,4 +125,48 @@ export function mergeOrderGuide<T extends GuideItem>(
     }
   }
   return { added, updated, unchanged };
+}
+
+// Rows read from the count's pages, as matchCountRows gives them, against
+// the count's lines. A row for an item the count already has, by guide item
+// or by name ignoring case, is summed into that line, which keeps its place;
+// the rest are appended after the last line in the rows' order.
+export function mergeIntoCount<
+  T extends { name: string; guideItemId: number | null; quantity: number },
+>(
+  lines: {
+    id: number;
+    guideItemId: number | null;
+    name: string;
+    quantity: number;
+    position: number;
+  }[],
+  rows: T[],
+) {
+  const byItem = new Map(
+    lines.flatMap((line) =>
+      line.guideItemId === null ? [] : [[line.guideItemId, line]],
+    ),
+  );
+  const byName = new Map(lines.map((line) => [key(line.name), line]));
+  const sums = new Map<number, number>();
+  const inserts: (T & { position: number })[] = [];
+  let next = Math.max(-1, ...lines.map((line) => line.position)) + 1;
+  for (const row of rows) {
+    const line =
+      (row.guideItemId !== null && byItem.get(row.guideItemId)) ||
+      byName.get(key(row.name));
+    if (!line) {
+      inserts.push({ ...row, position: next++ });
+      continue;
+    }
+    sums.set(
+      line.id,
+      round6((sums.get(line.id) ?? line.quantity) + row.quantity),
+    );
+  }
+  return {
+    updates: [...sums].map(([id, quantity]) => ({ id, quantity })),
+    inserts,
+  };
 }

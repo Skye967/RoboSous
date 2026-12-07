@@ -439,6 +439,10 @@ export const countStatusEnum = pgEnum("count_status", ["draft", "submitted"]);
 // passed (isLocked); nothing stores that it is locked. status must become
 // submitted once the chef has reviewed the count and the order list is built;
 // it is not the lock. photos holds the count sheet's photo URLs, in page order.
+// read_photos holds those of them a read has tried, in the same order, one
+// that couldn't be read included, as the chef may have added its items by
+// hand. A page in it that is retaken or removed must clear the lines and it,
+// since its items can't be told apart from the other pages' once summed.
 export const inventoryCount = pgTable(
   "inventory_count",
   {
@@ -449,22 +453,32 @@ export const inventoryCount = pgTable(
     businessDate: date("business_date").notNull(),
     status: countStatusEnum().notNull().default("draft"),
     photos: jsonb().$type<string[]>().notNull().default([]),
+    readPhotos: jsonb("read_photos").$type<string[]>().notNull().default([]),
     ...timestamps,
   },
   (t) => [
     unique().on(t.restaurantId, t.businessDate),
     // A jsonb 'null' or object would pass NOT NULL.
     check("inventory_count_photos", sql`jsonb_typeof(${t.photos}) = 'array'`),
+    check(
+      "inventory_count_read_photos",
+      sql`jsonb_typeof(${t.readPhotos}) = 'array'`,
+    ),
   ],
 );
 
 // An item with no row was not counted; a blank line on the sheet must not
 // become a row. A line for an item already on the count, from another page or
 // picked at review, matched by guide_item_id or by lower(name), must be summed
-// into that line. position is the line's place in the sheet's order, and
-// section the heading it was under; section, like names, must be trimmed, and
+// into that line. position orders the count's lines: the sheet's order, then
+// lines added later, by a read or by the chef, after them. section is the
+// heading a line was under; section, like names, must be trimmed, and
 // a blank one saved as null. added_by_chef marks a line the chef added at
-// review rather than one read from the sheet.
+// review rather than one read from the sheet, and changed_by_chef one whose
+// quantity the chef changed there, by its steppers or by Pick item summing a
+// line into it. It stays set when the count is stepped back to what was read,
+// as the read quantity isn't kept; a page read later summed into a line
+// doesn't set it.
 //
 // On both line tables, guide_item_id leads its unique key so deleting a guide
 // item finds its lines by index; the name index serves the cascade from
@@ -485,6 +499,7 @@ export const countLine = pgTable(
     section: text(),
     position: integer().notNull(),
     addedByChef: boolean("added_by_chef").notNull().default(false),
+    changedByChef: boolean("changed_by_chef").notNull().default(false),
     ...timestamps,
   },
   (t) => [

@@ -8,11 +8,11 @@ import {
   useState,
   useTransition,
 } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { cn } from "cn";
 import {
   CameraIcon,
-  FileTextIcon,
   FileUpIcon,
   PlusIcon,
   RotateCwIcon,
@@ -27,15 +27,18 @@ import {
   smallCaption,
   stickyFooter,
 } from "@/app/(tabs)/shared";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Sheet,
   SheetClose,
   SheetContent,
+  SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { unreadPages } from "@/lib/order";
 import { isPdfFile, prepare } from "../page-file";
 import { addPage, readSheet, removePage, retakePage } from "./actions";
+import { PageImage, PdfMark, isPdfPage } from "./page-image";
 import { CouldntRead, Reading } from "./read-sheet";
 
 type Result = Awaited<ReturnType<typeof removePage>>;
@@ -85,13 +88,19 @@ function inTime<T>(request: Promise<T>) {
 // Take inventory: the chef photographs or uploads the count sheet, a page
 // at a time. Each page saves as soon as it's picked (addPage); one the
 // connection or server fails stays here as "Didn't upload" until Retry
-// saves it.
+// saves it. Once pages are read, Review inventory opens the count's lines,
+// and Read my sheet reads the pages added since (readSheet).
 export function TakeInventory({
   date,
   photos,
+  read: readPhotos,
+  hasLines,
 }: {
   date: string;
   photos: string[];
+  // The saved pages already read into the count's lines.
+  read: string[];
+  hasLines: boolean;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -144,24 +153,26 @@ export function TakeInventory({
   const queue = useRef<Promise<void>>(Promise.resolve());
   const halted = useRef(false);
   const visible = useRef(false);
-  // While the sheet is read, and after, the pages that couldn't be read.
+  // While the sheet is read, the pages being read; after, the pages tried
+  // that could and couldn't be read.
   const [step, setStep] = useState<
-    null | "reading" | { unreadable: number[]; lines: number }
+    | null
+    | { pages: number; url: string }
+    | { unreadable: number[]; read: number[]; lines: number }
   >(null);
 
   // With cacheComponents, this screen stays mounted but hidden after the chef
   // leaves it, keeping its state. The cleanup runs as it hides, so coming
   // back never finds the page sheet open. Failed pages are kept on purpose:
   // the tip says they stay until they upload. They are lost on a reload.
-  // A finished read's screen is left behind too, so coming back shows the
-  // pages; a read still running keeps Reading, so it can't be started twice,
-  // and if it finishes while the chef is away, its result is there on return.
+  // A read's screen is kept: a running read keeps Reading, so it can't be
+  // started twice, and Couldn't read stays until Retake photo or Continue
+  // anyway, as its pages count as read and nothing else names them.
   useLayoutEffect(() => {
     visible.current = true;
     return () => {
       visible.current = false;
       setSheetOpen(false);
-      setStep((step) => (step === "reading" ? step : null));
     };
   }, []);
 
@@ -273,14 +284,14 @@ export function TakeInventory({
     );
   }
 
-  // Reads the saved pages into the count's lines, then opens the review, or
-  // shows the pages that couldn't be read. Not held to REPLY_MS: reading takes
-  // as long as the model does. Not awaited inside a transition either: a tab
-  // tapped while an async transition is pending joins it and waits, so the
-  // chef couldn't leave until the read was done.
+  // Reads the saved pages not read yet into the count's lines, then opens
+  // the review, or shows the pages that couldn't be read. Not held to
+  // REPLY_MS: reading takes as long as the model does. Not awaited inside a
+  // transition either: a tab tapped while an async transition is pending
+  // joins it and waits, so the chef couldn't leave until the read was done.
   async function read() {
     setError(null);
-    setStep("reading");
+    setStep({ pages: unread.length, url: unread[0] });
     let result: Awaited<ReturnType<typeof readSheet>>;
     try {
       result = await readSheet({ date });
@@ -293,9 +304,9 @@ export function TakeInventory({
     } else if (result.unreadable.length > 0) {
       setStep(result);
     } else if (!visible.current) {
-      // The chef left while it read: the lines are saved, and the pages
-      // show on return rather than the review opening over another tab,
-      // with no sign of the read; reading again replaces the lines.
+      // The chef left while it read: the lines are saved, and rather than
+      // the review opening over another tab, the pages show on return with
+      // Review inventory to open them.
       setStep(null);
     } else {
       // Committed together, so Reading stays until the review shows and
@@ -313,10 +324,22 @@ export function TakeInventory({
   const total = saved.length + shown.length + failed.length;
   const isPdf = sheet ? isPdfPage(sheet.url) : false;
 
-  if (step === "reading") {
+  const unread = unreadPages(saved, readPhotos);
+  const waiting = shown.length > 0 || failed.length > 0 || busy.size > 0;
+  // Pages not read yet, saved or still on their way.
+  const newPages = unread.length + shown.length + failed.length;
+  const showRead = readPhotos.length === 0 || newPages > 0;
+  // Review inventory is an outline button under Read my sheet while that
+  // shows, else the main button.
+  const reviewVariant = showRead ? "outline" : "default";
+  const reviewLook =
+    showRead &&
+    "border-[1.5px] bg-card text-primary-text hover:text-primary-text-strong";
+
+  if (step && "pages" in step) {
     return (
-      <Reading pages={saved.length}>
-        <PageImage url={saved[0]} />
+      <Reading pages={step.pages}>
+        <PageImage url={step.url} />
       </Reading>
     );
   }
@@ -326,10 +349,18 @@ export function TakeInventory({
       <div className="flex flex-1 flex-col">
         <CouldntRead
           unreadable={step.unreadable}
-          pages={saved.length}
+          read={step.read}
           lines={step.lines}
           pdf={isPdfPage(first)}
           onRetake={() => setStep(null)}
+          // Committed together, so Couldn't read stays until the review
+          // shows.
+          onContinue={() =>
+            startTransition(() => {
+              setStep(null);
+              router.push("/order/count/review");
+            })
+          }
         >
           <PageImage url={first} />
         </CouldntRead>
@@ -489,6 +520,14 @@ export function TakeInventory({
               <XIcon className="size-5" strokeWidth={2.5} />
             </SheetClose>
           </div>
+          {sheet && readPhotos.includes(sheet.url) && hasLines && (
+            // changePhotos clears the lines of a count whose read page
+            // changes, as its items can't be told from the other pages'.
+            <SheetDescription className={cn(caption, "pb-1")}>
+              Your sheet has been read. Retaking or removing this page clears
+              your review, edits included, and you&apos;ll read the sheet again.
+            </SheetDescription>
+          )}
           <button
             type="button"
             className={sheetButton}
@@ -518,21 +557,47 @@ export function TakeInventory({
         </SheetContent>
       </Sheet>
 
-      <div className={stickyFooter}>
-        {/* Off until every page is saved, as the sheet is read from the
-            pages the count holds. */}
-        <Button
-          size="cta"
-          disabled={
-            saved.length === 0 ||
-            shown.length > 0 ||
-            failed.length > 0 ||
-            busy.size > 0
-          }
-          onClick={read}
-        >
-          Read my sheet
-        </Button>
+      <div className={cn(stickyFooter, "flex flex-col gap-2.5")}>
+        {showRead && (
+          // Off until every page is saved, as the sheet is read from the
+          // pages the count holds.
+          <Button
+            size="cta"
+            disabled={waiting || unread.length === 0}
+            onClick={read}
+          >
+            {readPhotos.length === 0
+              ? "Read my sheet"
+              : newPages === 1
+                ? "Read the new page"
+                : `Read the ${newPages} new pages`}
+          </Button>
+        )}
+        {/* Shown once a page is read or the count has lines, the rule
+            ReviewPage's Loaded (review/page.tsx) redirects by; change them
+            together. Off until every page is saved, as Read my sheet is: a
+            page the count doesn't hold yet can't stop Submit. */}
+        {(readPhotos.length > 0 || hasLines) &&
+          (waiting ? (
+            <Button
+              variant={reviewVariant}
+              size="cta"
+              disabled
+              className={cn(reviewLook)}
+            >
+              Review inventory
+            </Button>
+          ) : (
+            <Link
+              href="/order/count/review"
+              className={cn(
+                buttonVariants({ variant: reviewVariant, size: "cta" }),
+                reviewLook,
+              )}
+            >
+              Review inventory
+            </Link>
+          ))}
       </div>
     </div>
   );
@@ -573,39 +638,9 @@ function PageInput({
   );
 }
 
-// pathOf in actions.ts names a PDF page .pdf.
-function isPdfPage(url: string) {
-  return url.endsWith(".pdf");
-}
-
-// A saved page: its photo, or a PDF's mark, since the browser can't draw a
-// PDF as an image.
-function PageImage({ url }: { url: string }) {
-  if (isPdfPage(url)) return <PdfMark />;
-  return (
-    // Not next/image: its optimizer keeps its own copy of each photo, and
-    // the route would have to be allowed in next.config.ts.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={`/order/count/photo?url=${encodeURIComponent(url)}`}
-      alt=""
-      className="size-full object-cover"
-    />
-  );
-}
-
 function PageIcon({ pdf }: { pdf: boolean }) {
   if (pdf) return <PdfMark />;
   return (
     <CameraIcon aria-hidden="true" className="size-7 text-muted-foreground" />
-  );
-}
-
-function PdfMark() {
-  return (
-    <span className="flex flex-col items-center gap-1 text-[13px] font-bold text-muted-foreground">
-      <FileTextIcon aria-hidden="true" className="size-7" />
-      PDF
-    </span>
   );
 }

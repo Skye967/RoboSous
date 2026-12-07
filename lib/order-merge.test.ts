@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { matchCountRows, mergeOrderGuide, mergePages } from "./order-merge";
+import {
+  matchCountRows,
+  mergeIntoCount,
+  mergeOrderGuide,
+  mergePages,
+} from "./order-merge";
 
 describe("mergePages", () => {
   it("keeps the sheet's order across pages, with each line's heading", () => {
@@ -204,6 +209,58 @@ describe("mergeOrderGuide", () => {
     ]);
     expect(merged.updated.map((item) => item.vendorName)).toEqual([
       "FORAGER CO",
+    ]);
+  });
+});
+
+describe("mergeIntoCount", () => {
+  const lines = [
+    { id: 1, guideItemId: 10, name: "Heavy cream", quantity: 1, position: 0 },
+    { id: 2, guideItemId: 11, name: "Lemons", quantity: 0.1, position: 1 },
+    {
+      id: 3,
+      guideItemId: null,
+      name: "Micro greens",
+      quantity: 2,
+      position: 4,
+    },
+  ];
+
+  it("sums a row into the line with its guide item or name", () => {
+    const { updates, inserts } = mergeIntoCount(lines, [
+      { guideItemId: 10, name: "Heavy cream", quantity: 2 },
+      { guideItemId: 11, name: "Lemons", quantity: 0.2 },
+      { guideItemId: null, name: " micro GREENS", quantity: 1 },
+    ]);
+    expect(updates).toEqual([
+      { id: 1, quantity: 3 },
+      { id: 2, quantity: 0.3 },
+      { id: 3, quantity: 3 },
+    ]);
+    expect(inserts).toEqual([]);
+  });
+
+  it("appends new rows after the last line, in the rows' order", () => {
+    const { updates, inserts } = mergeIntoCount(lines, [
+      { guideItemId: 12, name: "Thyme", quantity: 1 },
+      { guideItemId: 10, name: "Heavy cream", quantity: 1 },
+      { guideItemId: null, name: "Panko", quantity: 0 },
+    ]);
+    expect(updates).toEqual([{ id: 1, quantity: 2 }]);
+    expect(inserts).toEqual([
+      { guideItemId: 12, name: "Thyme", quantity: 1, position: 5 },
+      { guideItemId: null, name: "Panko", quantity: 0, position: 6 },
+    ]);
+  });
+
+  it("starts at 0 on a count with no lines", () => {
+    const { updates, inserts } = mergeIntoCount(
+      [],
+      [{ guideItemId: 12, name: "Thyme", quantity: 1 }],
+    );
+    expect(updates).toEqual([]);
+    expect(inserts).toEqual([
+      { guideItemId: 12, name: "Thyme", quantity: 1, position: 0 },
     ]);
   });
 });

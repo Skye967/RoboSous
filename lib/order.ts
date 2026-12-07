@@ -4,7 +4,7 @@ export function orderAmount(par: number | null, count: number): number | null {
   if (par === null) return null;
   // Rounded to 6 places first, so float noise from fractional pars
   // (2.2 − 1.2 = 1.0000000000000002) doesn't push an exact amount up a unit.
-  const short = Math.round((par - count) * 1e6) / 1e6;
+  const short = round6(par - count);
   return Math.max(0, Math.ceil(short));
 }
 
@@ -31,6 +31,16 @@ export const PAGE_TYPES = {
 } as const;
 export type PageType = keyof typeof PAGE_TYPES;
 
+// Rounded to 6 places, so float noise from fractional amounts
+// (0.1 + 0.2 = 0.30000000000000004) isn't shown or saved.
+export const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
+
+// A count's pages not read into its lines yet: those not in read_photos
+// (inventoryCount in db/schema.ts).
+export function unreadPages(photos: string[], read: string[]) {
+  return photos.filter((url) => !read.includes(url));
+}
+
 // The units a chef picks from, with their plural; mirrors GuideRow's unit in
 // db/demo.ts. An item can have another unit, such as an imported one, which
 // reads the same for one or several.
@@ -43,6 +53,12 @@ export const UNITS: Record<string, string> = {
   jar: "jars",
   jug: "jugs",
 };
+
+// The unit's name for an amount of it: one or less reads singular, and 0
+// plural. A unit not in UNITS reads the same either way.
+export function unitWord(unit: string, n: number) {
+  return (n === 0 || n > 1) && Object.hasOwn(UNITS, unit) ? UNITS[unit] : unit;
+}
 
 export type GuideItem = {
   id: number;

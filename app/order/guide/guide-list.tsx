@@ -7,41 +7,32 @@ import { cn } from "cn";
 import { caption, card, overline, textInput } from "@/app/(tabs)/shared";
 import type { GuideItem } from "@/lib/order";
 
-// The guide grouped by vendor, filtered by name as the chef types. items come
-// sorted by vendor, then name, so each vendor's items are together.
-export function GuideList({ items }: { items: GuideItem[] }) {
-  const [query, setQuery] = useState("");
+// Items grouped by vendor, those whose name has query in it, ignoring case.
+// items come sorted by vendor, then name, so each vendor's items are
+// together.
+export function byVendor<T extends Pick<GuideItem, "name" | "vendorName">>(
+  items: T[],
+  query: string,
+) {
   const q = query.trim().toLowerCase();
-
-  const groups = new Map<string, GuideItem[]>();
+  const groups = new Map<string, T[]>();
   for (const item of items) {
     if (!item.name.toLowerCase().includes(q)) continue;
     const group = groups.get(item.vendorName);
     if (group) group.push(item);
     else groups.set(item.vendorName, [item]);
   }
+  return groups;
+}
+
+// The guide grouped by vendor, filtered by name as the chef types.
+export function GuideList({ items }: { items: GuideItem[] }) {
+  const [query, setQuery] = useState("");
+  const groups = byVendor(items, query);
 
   return (
     <>
-      <label
-        className={cn(
-          textInput,
-          "flex items-center gap-2 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
-        )}
-      >
-        <SearchIcon
-          aria-hidden="true"
-          className="size-[18px] text-muted-foreground"
-        />
-        <span className="sr-only">Search items</span>
-        <input
-          type="search"
-          placeholder="Search items"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          className="min-h-11 flex-1 bg-transparent text-base outline-none"
-        />
-      </label>
+      <SearchItems query={query} onChange={setQuery} />
 
       {items.length === 0 ? (
         <p className={caption}>No items yet. Add your first one.</p>
@@ -95,5 +86,36 @@ export function GuideList({ items }: { items: GuideItem[] }) {
         </section>
       )}
     </>
+  );
+}
+
+// The guide's search field, filtering items by name as the chef types.
+export function SearchItems({
+  query,
+  onChange,
+}: {
+  query: string;
+  onChange: (query: string) => void;
+}) {
+  return (
+    <label
+      className={cn(
+        textInput,
+        "flex items-center gap-2 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+      )}
+    >
+      <SearchIcon
+        aria-hidden="true"
+        className="size-[18px] text-muted-foreground"
+      />
+      <span className="sr-only">Search items</span>
+      <input
+        type="search"
+        placeholder="Search items"
+        value={query}
+        onChange={(event) => onChange(event.target.value)}
+        className="min-h-11 flex-1 bg-transparent text-base outline-none"
+      />
+    </label>
   );
 }
