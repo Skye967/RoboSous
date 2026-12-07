@@ -15,6 +15,7 @@ export function dayCount(
       id: inventoryCount.id,
       status: inventoryCount.status,
       photos: inventoryCount.photos,
+      readPhotos: inventoryCount.readPhotos,
     })
     .from(inventoryCount)
     .where(
@@ -25,15 +26,9 @@ export function dayCount(
     );
 }
 
-// The photos of the restaurant's count for the business date, in page order;
-// none before the day's first page.
-export async function dayPhotos(restaurantId: number, date: string) {
-  const [count] = await dayCount(db, restaurantId, date);
-  return count?.photos ?? [];
-}
-
-// The lines of the restaurant's count for the business date, in the sheet's
-// order; none before the sheet is read.
+// The lines of the restaurant's count for the business date, in position
+// order (countLine in db/schema.ts); none before the sheet is read or an item
+// added.
 export async function dayLines(restaurantId: number, date: string) {
   return db
     .select({
@@ -43,6 +38,8 @@ export async function dayLines(restaurantId: number, date: string) {
       unit: countLine.unit,
       quantity: countLine.quantity,
       section: countLine.section,
+      addedByChef: countLine.addedByChef,
+      changedByChef: countLine.changedByChef,
     })
     .from(countLine)
     .innerJoin(
@@ -56,6 +53,25 @@ export async function dayLines(restaurantId: number, date: string) {
       ),
     )
     .orderBy(asc(countLine.position));
+}
+
+// Whether the restaurant's count for the business date has any lines.
+export async function dayHasLines(restaurantId: number, date: string) {
+  const [line] = await db
+    .select({ id: countLine.id })
+    .from(countLine)
+    .innerJoin(
+      inventoryCount,
+      eq(countLine.inventoryCountId, inventoryCount.id),
+    )
+    .where(
+      and(
+        eq(inventoryCount.restaurantId, restaurantId),
+        eq(inventoryCount.businessDate, date),
+      ),
+    )
+    .limit(1);
+  return line !== undefined;
 }
 
 // Deletes blobs no count holds any more. A failure only leaves them in the

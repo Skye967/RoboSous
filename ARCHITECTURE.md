@@ -61,34 +61,59 @@ way, and Retry adds it to the new day's count. One refused for good, as on a ful
 count, is dropped with its message, and a failed retake keeps the old page. The photos
 are served only through `app/order/count/photo/route.ts`, which reads a url from the
 store only if one of the restaurant's counts holds it. The screen and the actions read
-the day's count through `dayCount` and `dayPhotos` in `app/order/count/count.ts`.
+the day's count through `dayCount` in `app/order/count/count.ts`.
 
-Read my sheet, once every page is saved, calls `readSheet` and shows Reading your
-sheet (`app/order/count/read-sheet.tsx`) until it's done. A read still running when the
-chef leaves shows again on return, and one that finished meanwhile shows its result,
-apart from opening the review. `readSheet` loads every page from Blob with `loadPage`,
-then sends them all to the Claude API at once through `readPage`, both in
-`app/order/count/read.ts`; a page is a photo or a PDF of one or more sheet pages.
-`readPage` and the guide import share the API call, `readFile` in
-`app/order/claude.ts`.
-`claude-opus-5-5` returns its rows as structured output: section, name, unit and the
-handwritten quantity read as best it can, or that a page can't be read. The
-`maxDuration` of `app/order/layout.tsx`, which covers every order screen a read may
-be posted from, gives the action time for the model, and a read that runs past it
-fails with Try again. The key is `ANTHROPIC_API_KEY`, used only on the server.
-`mergePages` and `matchCountRows` turn the pages into one line per counted item,
-matched to the guide by name, and the lines replace the draft count's `count_line`
-rows, so reading again after a retake starts over. A submitted count is refused, and
-so is a read whose day ended or whose pages were retaken or removed while it ran.
-Retaking or removing a page also clears the lines on a draft, until the sheet is read
-again. A page whose photo is missing from the store is named for the chef to retake or
-remove. A page that couldn't be read leaves its items out and shows Couldn't read page
-N, a PDF the API refuses and a page with nothing counted on it included, with Retake
-photo (or
-Upload a file, for a PDF) back to Take inventory or
-Continue anyway; any other Blob, network or API failure fails the whole read with Try
-again. Otherwise the chef goes to Review inventory (`/order/count/review`), which
-lists the lines through `dayLines` in `count.ts`, read-only so far.
+Read my sheet, once every page is saved, calls `readSheet` and shows Reading your sheet
+(`app/order/count/read-sheet.tsx`) until it's done. A read still running when the chef
+leaves shows again on return, as does Couldn't read, until Retake photo or Continue
+anyway; a read that finishes meanwhile doesn't open the review. `readSheet` reads only
+the pages not read yet, those missing from the count's `read_photos`: once some are,
+Count offers Review inventory, also off until every page is saved, and Read my sheet
+reads the pages added since. It loads each from Blob with `loadPage`, then sends them
+all to the Claude API at once through `readPage`, both in `app/order/count/read.ts`; a
+page is a photo or a PDF of one or more sheet pages. `readPage` and the guide import
+share the API call, `readFile` in `app/order/claude.ts`. `claude-opus-5-5` returns its
+rows as structured output: section, name, unit and the handwritten quantity read as
+best it can, or that a page can't be read. The `maxDuration` of `app/order/layout.tsx`,
+which covers every order screen a read may be posted from, gives the action time for
+the model, and a read that runs past it fails with Try again. The key is
+`ANTHROPIC_API_KEY`, used only on the server. `mergePages` and `matchCountRows` turn
+the pages into one line per counted item, matched to the guide by name, and
+`mergeIntoCount` sums each into the draft count's `count_line` for that item, or adds
+it after the last line, so the chef's edits and added items stay. Every page a read
+tries goes in `read_photos`, one that couldn't be read too, as the chef may add its
+items by hand, so a page isn't read again until the sheet starts over. A submitted
+count is refused, and so is a read whose day ended or whose pages were retaken or
+removed while it ran. Retaking or removing a page that was read clears the lines and
+`read_photos`, the chef's edits included, so the sheet is read again from the start,
+and the page's sheet says so first when the count has lines; retaking or removing one
+not read yet leaves them. A submitted count's pages can't be added, retaken or removed.
+A page whose photo is missing from the store is named for the chef to retake or remove.
+A page that couldn't be read leaves its items out and shows Couldn't read page N, a PDF
+the API refuses and a page with nothing counted on it included, with Retake photo (or
+Upload a file, for a PDF) back to Take inventory or Continue anyway; any other Blob,
+network or API failure fails the whole read with Try again. Otherwise the chef goes to
+Review inventory (`/order/count/review`).
+
+Review inventory (`app/order/count/review`) lists the lines through `dayLines` in
+`count.ts`, in a band per heading in the order each first appears, and the lines the
+chef added with no heading in an Added by you band after them. Its Server Actions are
+in `app/order/count/actions.ts` and run through `onDraft`, which locks the day's count
+and refuses once it's submitted. Tapping a line opens its steppers and ¼ ½ ¾ partials,
+which save the line's whole quantity on each tap (`saveQuantity`) and mark the line
+changed by the chef (`changed_by_chef`). View sheet shows the photos full screen. Add
+page goes back to Take inventory. Add item (`addLine`) adds a guide item the count
+doesn't have, with its count. A name not in the guide opens a sheet with Add to order
+guide (`addToGuide`, which renames the line to the name the chef gives and adds the
+item), Pick item (`pickItem`, which sums the line into the item's line when the count
+has one) and Remove (`removeLine`). Add to order guide writes the item through
+`writeGuideItem` in `app/order/guide/write.ts`, which the guide's own actions use too.
+Submit inventory, off while a page isn't read yet or a new name is left, waits for the
+counts saving ahead of it and stops if one failed, then calls `submitCount`, which
+marks the count submitted and inserts the order lines `buildOrderList` makes from it,
+then opens the order list. The review is read-only while that runs and once submitted,
+and Count then opens it in place of Take inventory. While a draft has pages not read
+into its lines, the review says so.
 
 The prep tool's Restaurant tab lives in `app/(tabs)/restaurant`, under the prep tab
 bar, which lights Restaurant on all of its sections. Its layout puts the sections,
@@ -239,8 +264,8 @@ The app connects through `db/index.ts`, on Neon's pooled `DATABASE_URL`, and imp
 restaurant's time zone is `TIME_ZONE` in `lib/time-zone.ts`: it sets tonight's date
 (`tonightsDate` in `lib/tonight.ts`) for prep Today, Adjust, Count and Prep, and the
 date `saveTonight`, `saveCount`, `buildPrepList` and `savePrepItem` check against,
-and the business date `writeGuideItem` finds today's order lines by, and the seed
-uses it. The covers forecast and the prep calculation are plain functions in
+and the business date `saveGuideItem` and `importGuide` find today's lines by, and
+the seed uses it. The covers forecast and the prep calculation are plain functions in
 `lib/covers.ts` and `lib/prep.ts`, the sales import in `lib/sales.ts` and the guide
 import in `lib/guide-import.ts`, both reading CSV through `lib/csv.ts`, the
 forecast accuracy in `lib/accuracy.ts`, the order tool's business date and
@@ -281,20 +306,21 @@ the paper inventory count into an order list grouped by vendor.
 
 Rules both tools follow:
 
-- **Logic is plain functions** with no I/O: plain data in, plain data out, each
-  tested beside it. Prep's forecast is `lib/covers.ts` and `lib/prep.ts`: prep Today
-  calls `lib/covers.ts`, and so do Adjust's form, for its live totals, and its Server
-  Action; `buildPrepList` calls the rest, and the prep list `batchesToMake`.
-  The order math is `lib/order.ts`: `orderAmount` is the app's amount for one item,
-  `buildOrderList` builds a new list from a submitted count, and `recalcOrderList`
-  recalculates the saved lines after the count is edited. The seed and
-  `writeGuideItem`, for `saveGuideItem` and `importGuide`, use `orderAmount`;
-  (planned) the other order screens' Server Actions call all three. Merging the
-  sheet's lines and the imported guide is `lib/order-merge.ts`: `mergePages` turns
-  the sheet's pages into one line per item, `matchCountRows` pairs them with guide
-  items by name, and `mergeOrderGuide` sorts an imported guide into new, updated
-  and unchanged items; the Guide import and `importGuide` call `mergeOrderGuide`,
-  and Count's `readSheet` calls the other two.
+- **Logic is plain functions** with no I/O: plain data in, plain data out, each tested
+  beside it. Prep's forecast is `lib/covers.ts` and `lib/prep.ts`: prep Today calls
+  `lib/covers.ts`, and so do Adjust's form, for its live totals, and its Server Action;
+  `buildPrepList` calls the rest, and the prep list `batchesToMake`. The order math is
+  `lib/order.ts`: `orderAmount` is the app's amount for one item, `buildOrderList`
+  builds a new list from a submitted count, and `recalcOrderList` recalculates the
+  saved lines after the count is edited. The seed and `writeGuideItem`, for
+  `saveGuideItem`, `importGuide` and `addToGuide`, use `orderAmount`, and Review
+  inventory's `submitCount` calls `buildOrderList`; (planned) the order list's Server
+  Actions call `recalcOrderList`. Merging the sheet's lines and the imported guide is
+  `lib/order-merge.ts`: `mergePages` turns the sheet's pages into one line per item,
+  `matchCountRows` pairs them with guide items by name, `mergeIntoCount` sums them into
+  the lines a count already has, and `mergeOrderGuide` sorts an imported guide into
+  new, updated and unchanged items; the Guide import and `importGuide` call
+  `mergeOrderGuide`, and Count's `readSheet` calls the other three.
 - **Reads happen in Server Components and never write.** A read that needs the clock
   or the database calls `io()` first and sits inside `<Suspense>`, so the build
   prerenders only the shell around it. A `"use cache"` function is the exception: it
@@ -407,7 +433,7 @@ Invariants the code relies on:
   name and unit, and `order_line` also its vendor's name and par, so a past day keeps
   them after the item is edited or deleted; their `guide_item_id` is set null on
   delete, after which a line looks like a one-off. A day not yet locked follows the
-  fields edited on its items: `saveGuideItem` and `importGuide`, through
+  fields edited on its items: `saveGuideItem`, `importGuide` and `addToGuide`, through
   `writeGuideItem`, update today's count and order lines for the item, those
   linked to it or, unlinked, with its name, and recalculates `amount_app` from the
   new par. Adding an item links today's unlinked lines with its name. A rename
@@ -423,18 +449,21 @@ Invariants the code relies on:
   import's names, units and vendor names, turns a blank section into null, and
   matches names ignoring case; the guide import and the sheet reading save what it
   returns.
-- **(planned) Every submitted count line has a guide item** until that item is
-  deleted. Reading the sheet saves a name not in the guide as a draft line with no
-  guide item, and a unit of "each" if none was written; review fixes it to the right
-  item, adds it to the guide, or removes it. The order list's Add item can also add a one-off for that day with no
-  guide item, with a unit and a vendor the chef picks or types.
+- **Every submitted count line has a guide item** until that item is deleted.
+  Reading the sheet saves a name not in the guide as a draft line with no guide
+  item, and a unit of "each" if none was written; review fixes it to the right item,
+  adds it to the guide, or removes it, and `submitCount` refuses a count with such a
+  line left. (planned) The order list's Add item can also add a one-off for that day
+  with no guide item, with a unit and a vendor the chef picks or types.
 - **An order line pairs with its count line by name.** When a guide item's name
-  changes, `saveGuideItem` renames both in the same write. (planned) When a count
-  line's name or guide item changes at review, its order line follows. A day has one
-  order line per item, so a write that would add or rename a line onto one the day
-  already has merges the two, keeping the existing line's chef values; a guide item
-  rename onto such a name is refused instead. Rebuilding the order list
-  updates lines in place and keeps the ones the chef added (`added_by_chef`).
+  changes, `saveGuideItem` renames both in the same write. Review changes a count
+  line's name or guide item only on a draft, before the day has order lines, and is
+  read-only once they're built; (planned) when the count is edited after that, its
+  order lines follow. A day has one order line per item, so a write that would add or
+  rename a line onto one the day already has merges the two, keeping the existing
+  line's chef values; a guide item rename onto such a name is refused instead.
+  Rebuilding the order list updates lines in place and keeps the ones the chef added
+  (`added_by_chef`).
 - **One `inventory_count` per restaurant per business date**, and the day's count and
   order lines hang off it. The business day ends at 4am restaurant time, so between
   midnight and 4am it is still the day before, unlike prep's tonight. `businessDate`

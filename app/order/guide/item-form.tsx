@@ -4,22 +4,22 @@ import { useLayoutEffect, useState, useTransition } from "react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { cn } from "cn";
 import {
-  Stepper,
   backTo,
-  caption,
   errorText,
-  pill,
-  pillRow,
   section,
   smallCaption,
   stickyFooter,
-  textInput,
 } from "@/app/(tabs)/shared";
 import { Button } from "@/components/ui/button";
-import { type GuideItem, MAX_TEXT, PAR_LIMIT, UNITS } from "@/lib/order";
+import type { GuideItem } from "@/lib/order";
 import { deleteGuideItem, saveGuideItem } from "./actions";
-
-const step = (n: number) => Math.round(n * 1e6) / 1e6;
+import {
+  type Invalid,
+  ItemFields,
+  changed,
+  checked,
+  initialFields,
+} from "./item-fields";
 
 type Result = Awaited<ReturnType<typeof saveGuideItem>>;
 
@@ -35,33 +35,15 @@ export function ItemForm({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
-  const initial = {
-    name: item?.name ?? "",
-    vendor: item?.vendorName ?? null,
-    // A new vendor's name while "New vendor" is picked, else null. Picked
-    // at the start when there is no vendor to pick.
-    newVendor: vendors.length === 0 ? "" : (null as string | null),
-    unit: item?.unit ?? null,
-    par: item?.par ?? 1,
-    noPar: item ? item.par === null : false,
-  };
+  const initial = initialFields(item, vendors);
   const [fields, setFields] = useState(initial);
-  const { name, vendor, newVendor, unit, par, noPar } = fields;
   // Messages for fields whose value is wrong; the save's own error is apart.
-  const [invalid, setInvalid] = useState<{
-    name?: string;
-    vendor?: string;
-    unit?: string;
-  }>({});
+  const [invalid, setInvalid] = useState<Invalid>({});
   // A field's message goes once the chef changes that field.
   const set = (change: Partial<typeof initial>) => {
-    setFields((f) => ({ ...f, ...change }));
-    setInvalid((i) => ({
-      name: "name" in change ? undefined : i.name,
-      vendor:
-        "vendor" in change || "newVendor" in change ? undefined : i.vendor,
-      unit: "unit" in change ? undefined : i.unit,
-    }));
+    const [f, i] = changed(fields, invalid, change);
+    setFields(f);
+    setInvalid(i);
   };
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -84,17 +66,6 @@ export function ItemForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
-
-  const units = Object.keys(UNITS);
-  if (unit !== null && !Object.hasOwn(UNITS, unit)) units.push(unit);
-  const unitWord =
-    unit === null
-      ? ""
-      : par === 1
-        ? unit
-        : Object.hasOwn(UNITS, unit)
-          ? UNITS[unit]
-          : unit;
 
   // Runs a save or delete; a successful save steps back to the guide, and a
   // delete redirects there from the server. failed is the message when the
@@ -129,40 +100,11 @@ export function ItemForm({
   }
 
   function save() {
-    const vendorName = (newVendor ?? vendor ?? "").trim();
-    const checks = {
-      // A name, vendor or unit over MAX_TEXT can only come from the
-      // database, since the inputs stop at it; a picked one can't be edited,
-      // so the chef picks another.
-      name: !name.trim()
-        ? "Enter the item's name."
-        : name.trim().length > MAX_TEXT
-          ? `Keep the name to ${MAX_TEXT} characters.`
-          : undefined,
-      vendor: !vendorName
-        ? newVendor !== null
-          ? "Enter the vendor's name."
-          : "Pick a vendor."
-        : vendorName.length > MAX_TEXT
-          ? "Pick another vendor."
-          : undefined,
-      unit: !unit
-        ? "Pick a unit."
-        : unit.length > MAX_TEXT
-          ? "Pick another unit."
-          : undefined,
-    };
-    setInvalid(checks);
-    if (checks.name || checks.vendor || checks.unit) return;
+    const { invalid, item: saving } = checked(fields);
+    setInvalid(invalid);
+    if (!saving) return;
     run(
-      () =>
-        saveGuideItem({
-          id: item?.id,
-          name,
-          vendor: vendorName,
-          unit: unit!,
-          par: noPar ? null : par,
-        }),
+      () => saveGuideItem({ id: item?.id, ...saving }),
       "Couldn't save. Try again.",
     );
   }
@@ -178,143 +120,12 @@ export function ItemForm({
       }}
       className="flex flex-1 flex-col gap-3"
     >
-      <section className={section}>
-        <label htmlFor="item-name" className="text-[15px] font-semibold">
-          Name
-        </label>
-        <input
-          id="item-name"
-          type="text"
-          value={name}
-          maxLength={MAX_TEXT}
-          onChange={(event) => set({ name: event.target.value })}
-          aria-invalid={invalid.name ? true : undefined}
-          aria-describedby={invalid.name ? "item-name-error" : undefined}
-          className={cn(textInput, "text-[17px] aria-invalid:border-primary")}
-        />
-        <Message id="item-name-error" text={invalid.name} />
-      </section>
-
-      <fieldset
-        className={section}
-        aria-describedby={invalid.vendor ? "item-vendor-error" : undefined}
-      >
-        {/* Floated, the legend leaves the fieldset's border, where it is
-            drawn otherwise. */}
-        <legend className="float-left text-[15px] font-semibold">Vendor</legend>
-        <div className={pillRow}>
-          {vendors.map((v) => (
-            <label key={v} className={pill}>
-              <input
-                type="radio"
-                name="vendor"
-                checked={newVendor === null && vendor === v}
-                onChange={() => set({ vendor: v, newVendor: null })}
-                className="sr-only"
-              />
-              {v}
-            </label>
-          ))}
-          <label
-            className={cn(
-              pill,
-              "border-dashed text-primary-text has-checked:border-solid",
-            )}
-          >
-            <input
-              type="radio"
-              name="vendor"
-              checked={newVendor !== null}
-              onChange={() => set({ newVendor: "" })}
-              className="sr-only"
-            />
-            + New vendor
-          </label>
-        </div>
-        {newVendor !== null && (
-          <input
-            type="text"
-            aria-label="New vendor's name"
-            placeholder="Vendor name"
-            value={newVendor}
-            maxLength={MAX_TEXT}
-            onChange={(event) => set({ newVendor: event.target.value })}
-            className={cn(textInput, "text-[17px]")}
-          />
-        )}
-        <Message id="item-vendor-error" text={invalid.vendor} />
-      </fieldset>
-
-      <fieldset
-        className={section}
-        aria-describedby={invalid.unit ? "item-unit-error" : undefined}
-      >
-        <legend className="float-left text-[15px] font-semibold">Unit</legend>
-        <div className={pillRow}>
-          {units.map((u) => (
-            <label key={u} className={pill}>
-              <input
-                type="radio"
-                name="unit"
-                checked={unit === u}
-                onChange={() => set({ unit: u })}
-                className="sr-only"
-              />
-              {u}
-            </label>
-          ))}
-        </div>
-        <Message id="item-unit-error" text={invalid.unit} />
-      </fieldset>
-
-      <section aria-label="Par" className={section}>
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-[15px] font-semibold">Par</p>
-          <label className={pill}>
-            <input
-              type="checkbox"
-              checked={noPar}
-              onChange={(event) => set({ noPar: event.target.checked })}
-              className="sr-only"
-            />
-            No par
-          </label>
-        </div>
-        <p className={smallCaption}>
-          How much you want on the shelf after a delivery.
-        </p>
-        {noPar ? (
-          <p className={cn(caption, "text-primary-text-strong")}>
-            You&apos;ll enter the amount on each order list.
-          </p>
-        ) : (
-          <div className="flex items-center gap-2">
-            <Stepper
-              value={par}
-              spoken={`${par} ${unitWord}`.trim()}
-              fewer="Lower par"
-              more="Raise par"
-              // An imported par can be fractional, so the step down stops
-              // at 0 rather than below it, and each step is rounded to 6
-              // places so float noise (2.2 − 1 = 1.2000000000000002) isn't
-              // shown or saved, as orderAmount rounds.
-              onFewer={
-                par > 0
-                  ? () => set({ par: Math.max(0, step(par - 1)) })
-                  : undefined
-              }
-              onMore={
-                par + 1 < PAR_LIMIT
-                  ? () => set({ par: step(par + 1) })
-                  : undefined
-              }
-            />
-            <span aria-hidden="true" className="text-lg font-semibold">
-              {unitWord}
-            </span>
-          </div>
-        )}
-      </section>
+      <ItemFields
+        fields={fields}
+        invalid={invalid}
+        vendors={vendors}
+        onChange={set}
+      />
 
       {item &&
         (confirming ? (
@@ -374,13 +185,4 @@ export function ItemForm({
       </div>
     </form>
   );
-}
-
-// A field's message, read out when it appears.
-function Message({ id, text }: { id: string; text?: string }) {
-  return text ? (
-    <p id={id} role="alert" className={errorText}>
-      {text}
-    </p>
-  ) : null;
 }

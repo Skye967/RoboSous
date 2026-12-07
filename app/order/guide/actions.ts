@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { RedirectType, redirect } from "next/navigation";
-import { and, eq, isNull, notExists, or, sql } from "drizzle-orm";
+import { and, eq, notExists } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Transaction } from "@/db";
 import {
@@ -16,30 +16,26 @@ import { businessDate } from "@/lib/business-date";
 import { uniqueViolation } from "@/lib/db-errors";
 import { type GuidePageRow, MAX_ROWS } from "@/lib/guide-import";
 import {
-  type GuideItem,
   MAX_PAGE_BYTES,
   MAX_PAGE_MB,
-  MAX_TEXT,
   PAGE_TYPES,
-  PAR_LIMIT,
   type PageType,
-  orderAmount,
 } from "@/lib/order";
 import { key, mergeOrderGuide } from "@/lib/order-merge";
 import { TIME_ZONE } from "@/lib/time-zone";
 import { demoRestaurant } from "@/lib/tonight";
 import { guideItems } from "./guide";
 import { readGuidePage } from "./read";
-
-const text = z.string().trim().min(1).max(MAX_TEXT);
-// Ids are int4 in the database.
-const inputSchema = z.object({
-  id: z.int().positive().max(2147483647).optional(),
-  name: text,
-  vendor: text,
-  unit: text,
-  par: z.number().min(0).lt(PAR_LIMIT).nullable(),
-});
+import {
+  type Seller,
+  addVendor,
+  id,
+  inputSchema,
+  text,
+  unlinkedNamed,
+  vendorNamed,
+  writeGuideItem,
+} from "./write";
 
 type SaveGuideItemInput = z.input<typeof inputSchema>;
 type Result = { error: string; field?: "name" } | null;
@@ -63,38 +59,6 @@ async function dropEmptyVendor(tx: Transaction, vendorId: number) {
     );
 }
 
-// Today's lines not linked to any item, named name ignoring case.
-function unlinkedNamed(
-  table: typeof countLine | typeof orderLine,
-  countId: number,
-  name: string,
-) {
-  return and(
-    eq(table.inventoryCountId, countId),
-    isNull(table.guideItemId),
-    eq(sql`lower(${table.name})`, sql`lower(${name})`),
-  );
-}
-
-// Today's lines that belong to the item: linked to it, or not linked to any
-// item and named as it was, since lines match their item by guide_item_id or
-// by lower(name) (countLine in db/schema.ts). At most one row is linked
-// (unique on guide_item_id and the count). An unlinked row with another name
-// can match too only if the linked line's name differs from its item's, which
-// this save keeps from happening; if both did, renaming them to one name
-// would break count_line_name and the save be refused.
-function linesOf(
-  table: typeof countLine | typeof orderLine,
-  countId: number,
-  itemId: number,
-  name: string,
-) {
-  return or(
-    and(eq(table.inventoryCountId, countId), eq(table.guideItemId, itemId)),
-    unlinkedNamed(table, countId, name),
-  );
-}
-
 // Today's count, by business date, or undefined before one is started.
 async function todaysCount(tx: Transaction, restaurantId: number) {
   const [today] = await tx
@@ -107,77 +71,6 @@ async function todaysCount(tx: Transaction, restaurantId: number) {
       ),
     );
   return today;
-}
-
-type Seller = { id: number; name: string };
-
-function addVendor(tx: Transaction, restaurantId: number, name: string) {
-  return tx
-    .insert(vendor)
-    .values({ restaurantId, name })
-    .returning({ id: vendor.id, name: vendor.name })
-    .then(([added]) => added);
-}
-
-// Adds a guide item, or writes over the one it was (before), and makes
-// today's count and order lines for it (linesOf) follow, since a day not yet
-// locked follows its guide items (the order tables' comment in db/schema.ts);
-// earlier days are locked and keep their copies. A unit change relabels
-// today's count in the new unit with no conversion, since the guide has no
-// pack sizes, and recalculates the amount from it. todayId is today's count,
-// undefined when there is none yet. The caller removes a vendor the item
-// leaves with no items (dropEmptyVendor).
-async function writeGuideItem(
-  tx: Transaction,
-  restaurantId: number,
-  todayId: number | undefined,
-  before: { id: number; name: string } | undefined,
-  seller: Seller,
-  { name, unit, par }: Pick<GuideItem, "name" | "unit" | "par">,
-) {
-  const fields = { vendorId: seller.id, name, unit, par };
-  let itemId: number;
-  if (before) {
-    itemId = before.id;
-    await tx
-      .update(guideItem)
-      .set({ ...fields, updatedAt: new Date() })
-      .where(eq(guideItem.id, itemId));
-  } else {
-    [{ id: itemId }] = await tx
-      .insert(guideItem)
-      .values({ restaurantId, ...fields })
-      .returning({ id: guideItem.id });
-  }
-  if (todayId === undefined) return;
-
-  // Added, the item takes over today's unlinked lines with its name.
-  // UPDATE reads each row as it was, so guide_item_id is still null on a
-  // line being linked.
-  const chefVendor = sql`case when ${orderLine.guideItemId} is null and ${orderLine.addedByChef} then coalesce(${orderLine.vendorNameChef}, ${orderLine.vendorName}) else ${orderLine.vendorNameChef} end`;
-  const oldName = before?.name ?? name;
-  const [counted] = await tx
-    .update(countLine)
-    .set({ guideItemId: itemId, name, unit, updatedAt: new Date() })
-    .where(linesOf(countLine, todayId, itemId, oldName))
-    .returning({ quantity: countLine.quantity });
-  await tx
-    .update(orderLine)
-    .set({
-      guideItemId: itemId,
-      name,
-      unit,
-      vendorName: seller.name,
-      // A one-off the chef added, now linked, keeps its vendor as the
-      // chef's; other unlinked lines take the guide's. A chef's vendor
-      // that is now the guide's is saved as null.
-      vendorNameChef: sql`case when lower(${chefVendor}) = lower(${seller.name}) then null else ${chefVendor} end`,
-      par,
-      // Null for a line the chef added for an item that wasn't counted.
-      amountApp: counted ? orderAmount(par, counted.quantity) : null,
-      updatedAt: new Date(),
-    })
-    .where(linesOf(orderLine, todayId, itemId, oldName));
 }
 
 const REFUSED = {
@@ -247,16 +140,7 @@ export async function saveGuideItem(
         }
       }
 
-      const [found] = await tx
-        .select({ id: vendor.id, name: vendor.name })
-        .from(vendor)
-        .where(
-          and(
-            eq(vendor.restaurantId, place.id),
-            eq(sql`lower(${vendor.name})`, sql`lower(${vendorName})`),
-          ),
-        );
-      const seller = found ?? (await addVendor(tx, place.id, vendorName));
+      const seller = await vendorNamed(tx, place.id, vendorName);
       await writeGuideItem(tx, place.id, today?.id, before, seller, {
         name,
         unit,
@@ -288,7 +172,7 @@ export async function saveGuideItem(
   return null;
 }
 
-const deleteSchema = z.object({ id: z.int().positive().max(2147483647) });
+const deleteSchema = z.object({ id });
 
 // Deletes a guide item for good, and its vendor if it was the vendor's last.
 // Its count lines keep their copied name and unit, and its order lines also

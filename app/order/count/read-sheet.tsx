@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { cn } from "cn";
 import { caption, overline, stickyFooter } from "@/app/(tabs)/shared";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { ReadingProgress } from "../reading-progress";
 
 // The count sheet's screens while it is read and after a page can't be read,
@@ -78,24 +77,23 @@ function listed(pages: number[]) {
 // photo back to Take inventory, or Continue anyway to review what was read.
 export function CouldntRead({
   unreadable,
-  pages,
+  read,
   lines,
   pdf,
   onRetake,
+  onContinue,
   children,
 }: {
   unreadable: number[];
-  pages: number;
+  read: number[];
   lines: number;
   // The first unreadable page is an uploaded PDF, replaced by a file rather
   // than a photo.
   pdf: boolean;
   onRetake: () => void;
+  onContinue: () => void;
   children: ReactNode;
 }) {
-  const read = Array.from({ length: pages }, (_, i) => i + 1).filter(
-    (n) => !unreadable.includes(n),
-  );
   const items = lines === 1 ? "1 item" : `${lines} items`;
   return (
     <>
@@ -104,8 +102,9 @@ export function CouldntRead({
           title={`Couldn't read ${unreadable.length === 1 ? "page" : "pages"} ${listed(unreadable)}`}
         >
           {unreadable.length === 1 ? "It" : "They"} may be blurry or cut off.
-          {read.length === 1 && ` Page ${read[0]} was read fine: ${items}.`}
-          {read.length > 1 && ` The other pages were read fine: ${items}.`}
+          {read.length > 0 &&
+            ` ${read.length === 1 ? "Page" : "Pages"} ${listed(read)} ${read.length === 1 ? "was" : "were"} read fine.`}
+          {lines > 0 && ` Your count has ${items}.`}
         </Header>
         <Paper label={`Photo of count sheet page ${unreadable[0]}`}>
           {children}
@@ -121,15 +120,14 @@ export function CouldntRead({
         <Button size="cta" onClick={onRetake}>
           {pdf ? "Upload a file" : "Retake photo"}
         </Button>
-        <Link
-          href="/order/count/review"
-          className={cn(
-            buttonVariants({ variant: "outline", size: "cta" }),
-            "border-[1.5px] bg-card text-primary-text hover:text-primary-text-strong",
-          )}
+        <Button
+          variant="outline"
+          size="cta"
+          onClick={onContinue}
+          className="border-[1.5px] bg-card text-primary-text hover:text-primary-text-strong"
         >
           Continue anyway
-        </Link>
+        </Button>
       </div>
     </>
   );

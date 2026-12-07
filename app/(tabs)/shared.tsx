@@ -52,12 +52,13 @@ export const choice = cn(
 );
 // A pill sized to its label, so a row of them wraps: a radio, as the order
 // guide's vendors and units and Import's columns; a button, as Dishes'
-// recipes to add and CountForm's partials; or a link, as RestaurantLinks
+// recipes to add and CountForm's and QuantityControl's partials
+// (app/order/count/review/quantity.tsx); or a link, as RestaurantLinks
 // (app/(tabs)/restaurant/restaurant-links.tsx). A button or link takes focus
 // itself, so it needs its own ring; a radio's shows through `choice`'s
-// has-focus-visible:. RestaurantLinks and CountForm's partials mark the
-// chosen one with a copy of `choice`'s has-checked: classes, on aria-current
-// and aria-pressed; change them together.
+// has-focus-visible:. RestaurantLinks and both partials mark the chosen one
+// with a copy of `choice`'s has-checked: classes, on aria-current and
+// aria-pressed; change them together.
 export const pill = cn(
   choice,
   "min-h-11 min-w-14 rounded-full px-3.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
