@@ -525,10 +525,11 @@ export const countLine = pgTable(
 // already has must merge the two, keeping the existing line's chef values;
 // a guide item rename onto such a name is refused instead.
 // added_by_chef marks a line the chef added by hand, for an item that wasn't
-// counted or a one-off; rebuilding the order list must keep these and update
-// lines in place, so their chef values survive. A one-off, an item not in the
-// guide, has no guide_item_id and needs a unit and a vendor from the chef; so
-// does a line after its guide item is deleted, which keeps its copied fields.
+// counted or a one-off. Once made, order lines are updated in place rather
+// than rebuilt from the count (followCount), so these lines and every line's
+// chef values survive. A one-off, an item not in the guide, has no
+// guide_item_id and needs a unit and a vendor from the chef; so does a line
+// after its guide item is deleted, which keeps its copied fields.
 //
 // amount_app is null when the app has no amount: the item has no par or wasn't
 // counted. A null amount_chef means not overridden, as on service_forecast;

@@ -1,8 +1,152 @@
 import "server-only";
+import { revalidatePath } from "next/cache";
 import { del } from "@vercel/blob";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { type Transaction, db } from "@/db";
-import { countLine, inventoryCount } from "@/db/schema";
+import {
+  countLine,
+  countStatusEnum,
+  guideItem,
+  inventoryCount,
+  orderLine,
+  vendor,
+} from "@/db/schema";
+import { businessDate, isLocked } from "@/lib/business-date";
+import { uniqueViolation } from "@/lib/db-errors";
+import { TIME_ZONE } from "@/lib/time-zone";
+import { demoRestaurant } from "@/lib/tonight";
+
+// What the count's and the order list's Server Actions share. Kept out of the
+// "use server" files, where an export would be a public action.
+
+// final: sending the same change again can't save it.
+export type Problem = { error: string; final?: true };
+export type Result = Problem | null;
+// field: the form field a refusal is about.
+export type Field = { error: string; field?: "name" } | null;
+
+// The screen is refreshed with a refusal, as it is behind the database.
+export function refresh<T extends { error: string }>(problem: T) {
+  revalidatePath("/order", "layout");
+  return problem;
+}
+
+// A line or item the screen refers to has gone.
+export const lineGone = () =>
+  refresh({ error: "That line was already changed. Check the list again." });
+export const itemGone = () =>
+  refresh({ error: "That item is no longer in your order guide." });
+
+// The restaurant's guide item named name, ignoring case, or undefined.
+export async function itemNamed(
+  tx: Transaction,
+  restaurantId: number,
+  name: string,
+) {
+  const [item] = await tx
+    .select({ id: guideItem.id })
+    .from(guideItem)
+    .where(
+      and(
+        eq(guideItem.restaurantId, restaurantId),
+        eq(sql`lower(${guideItem.name})`, sql`lower(${name})`),
+      ),
+    );
+  return item;
+}
+
+// A guide item of the restaurant with its vendor's name, or undefined when it
+// was deleted.
+export async function itemOf(
+  tx: Transaction,
+  restaurantId: number,
+  itemId: number,
+) {
+  const [item] = await tx
+    .select({
+      id: guideItem.id,
+      name: guideItem.name,
+      unit: guideItem.unit,
+      par: guideItem.par,
+      vendorName: vendor.name,
+    })
+    .from(guideItem)
+    .innerJoin(vendor, eq(vendor.id, guideItem.vendorId))
+    .where(
+      and(eq(guideItem.id, itemId), eq(guideItem.restaurantId, restaurantId)),
+    );
+  return item;
+}
+
+export const NO_RESTAURANT = {
+  error: "No restaurant yet.",
+  final: true,
+} as const;
+const LOCKED = { error: "This day is locked.", final: true } as const;
+const OUTDATED = {
+  error: "This page is out of date. Go back to Today.",
+  final: true,
+} as const;
+
+// A write goes only to today's count; a day whose business date has passed is
+// locked, and a screen left open across 4am still sends its own date. A
+// refusal refreshes the screen, so it shows the day it is now.
+export function dayProblem(date: string): Result {
+  const now = new Date();
+  if (isLocked(date, now, TIME_ZONE)) return refresh(LOCKED);
+  if (date !== businessDate(now, TIME_ZONE)) return refresh(OUTDATED);
+  return null;
+}
+
+type CountStatus = (typeof countStatusEnum.enumValues)[number];
+
+// Runs write on today's count, locked for update. missing is the refusal when
+// there is no count, and refuse gives one for a status the write isn't for,
+// else null. A refusal
+// must be returned before the first write, since returning from the
+// transaction commits it. unique maps a unique index a write broke to its
+// refusal, and the screen is refreshed, as it may be behind the database; any
+// other failure gives failed.
+export async function onCount(
+  date: string,
+  failed: string,
+  missing: () => Problem,
+  refuse: (status: CountStatus) => Problem | null,
+  write: (
+    tx: Transaction,
+    count: {
+      id: number;
+      restaurantId: number;
+      status: CountStatus;
+      photos: string[];
+      readPhotos: string[];
+    },
+  ) => Promise<Field | Problem>,
+  unique?: (index: string) => Field | undefined,
+): Promise<Field | Problem> {
+  const problem = dayProblem(date);
+  if (problem) return problem;
+  try {
+    const place = await demoRestaurant();
+    if (!place) return NO_RESTAURANT;
+    const result = await db.transaction(async (tx) => {
+      const [count] = await dayCount(tx, place.id, date).for("update");
+      if (!count) return missing();
+      const refused = refuse(count.status);
+      if (refused) return refused;
+      return write(tx, { ...count, restaurantId: place.id });
+    });
+    if (result) return result;
+  } catch (error) {
+    const index = uniqueViolation(error);
+    const refused = typeof index === "string" ? unique?.(index) : undefined;
+    if (refused) return refresh(refused);
+    console.error(`${failed}:`, error);
+    return { error: `${failed}. Try again.` };
+  }
+  revalidatePath("/order", "layout");
+  return null;
+}
 
 // The restaurant's count for the business date, as a list of at most one.
 export function dayCount(
@@ -53,6 +197,42 @@ export async function dayLines(restaurantId: number, date: string) {
       ),
     )
     .orderBy(asc(countLine.position));
+}
+
+// The order lines of the restaurant's count for the business date, grouped
+// by vendor as the order list shows them: the chef's vendor for the day when
+// set, else the guide's, ignoring case (orderLine in db/schema.ts), then by
+// name. None before the count is submitted.
+export async function orderLines(restaurantId: number, date: string) {
+  return db
+    .select({
+      id: orderLine.id,
+      guideItemId: orderLine.guideItemId,
+      name: orderLine.name,
+      unit: orderLine.unit,
+      vendorName: orderLine.vendorName,
+      vendorNameChef: orderLine.vendorNameChef,
+      par: orderLine.par,
+      amountApp: orderLine.amountApp,
+      amountChef: orderLine.amountChef,
+      countAtEdit: orderLine.countAtEdit,
+      addedByChef: orderLine.addedByChef,
+    })
+    .from(orderLine)
+    .innerJoin(
+      inventoryCount,
+      eq(orderLine.inventoryCountId, inventoryCount.id),
+    )
+    .where(
+      and(
+        eq(inventoryCount.restaurantId, restaurantId),
+        eq(inventoryCount.businessDate, date),
+      ),
+    )
+    .orderBy(
+      sql`lower(coalesce(${orderLine.vendorNameChef}, ${orderLine.vendorName}))`,
+      sql`lower(${orderLine.name})`,
+    );
 }
 
 // Whether the restaurant's count for the business date has any lines.

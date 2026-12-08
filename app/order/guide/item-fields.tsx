@@ -123,8 +123,6 @@ export function ItemFields({
   // Two forms can be in the page at once, as Next keeps a hidden screen.
   const id = useId();
   const { name, vendor, newVendor, unit, par, noPar } = fields;
-  const units = Object.keys(UNITS);
-  if (unit !== null && !Object.hasOwn(UNITS, unit)) units.push(unit);
   const word = unit === null ? "" : unitWord(unit, par);
 
   return (
@@ -196,27 +194,12 @@ export function ItemFields({
         <Message id={`${id}-vendor-error`} text={invalid.vendor} />
       </fieldset>
 
-      <fieldset
-        className={box}
-        aria-describedby={invalid.unit ? `${id}-unit-error` : undefined}
-      >
-        <legend className="float-left text-[15px] font-semibold">Unit</legend>
-        <div className={pillRow}>
-          {units.map((u) => (
-            <label key={u} className={pill}>
-              <input
-                type="radio"
-                name="unit"
-                checked={unit === u}
-                onChange={() => onChange({ unit: u })}
-                className="sr-only"
-              />
-              {u}
-            </label>
-          ))}
-        </div>
-        <Message id={`${id}-unit-error`} text={invalid.unit} />
-      </fieldset>
+      <UnitField
+        unit={unit}
+        invalid={invalid.unit}
+        onChange={(unit) => onChange({ unit })}
+        box={box}
+      />
 
       <section aria-label="Par" className={box}>
         <div className="flex items-center justify-between gap-3">
@@ -267,6 +250,48 @@ export function ItemFields({
         )}
       </section>
     </>
+  );
+}
+
+// The unit pills, those in UNITS and the unit picked when it is another,
+// such as an imported one. As ItemFields and the order list's one-off show
+// them.
+export function UnitField({
+  unit,
+  invalid,
+  onChange,
+  box,
+}: {
+  unit: string | null;
+  invalid?: string;
+  onChange: (unit: string) => void;
+  box: string;
+}) {
+  const id = useId();
+  const units = Object.keys(UNITS);
+  if (unit !== null && !Object.hasOwn(UNITS, unit)) units.push(unit);
+  return (
+    <fieldset
+      className={box}
+      aria-describedby={invalid ? `${id}-unit-error` : undefined}
+    >
+      <legend className="float-left text-[15px] font-semibold">Unit</legend>
+      <div className={pillRow}>
+        {units.map((u) => (
+          <label key={u} className={pill}>
+            <input
+              type="radio"
+              name={`${id}-unit`}
+              checked={unit === u}
+              onChange={() => onChange(u)}
+              className="sr-only"
+            />
+            {u}
+          </label>
+        ))}
+      </div>
+      <Message id={`${id}-unit-error`} text={invalid} />
+    </fieldset>
   );
 }
 

@@ -28,7 +28,7 @@ async function Loaded() {
     dayCount(db, place.id, date),
     dayHasLines(place.id, date),
   ]);
-  // A submitted count is read-only, so Count opens its review. Under
+  // A submitted count's pages can't change, so Count opens its review. Under
   // Suspense, a hard load gets the redirect as a meta tag in the stream and
   // a navigation gets it on the client.
   if (count?.status === "submitted") redirect("/order/count/review");
