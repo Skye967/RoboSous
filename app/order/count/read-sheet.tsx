@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "cn";
-import { caption, overline, stickyFooter } from "@/app/(tabs)/shared";
+import { caption, items, overline, stickyFooter } from "@/app/(tabs)/shared";
 import { Button } from "@/components/ui/button";
 import { ReadingProgress } from "../reading-progress";
 
@@ -94,7 +94,6 @@ export function CouldntRead({
   onContinue: () => void;
   children: ReactNode;
 }) {
-  const items = lines === 1 ? "1 item" : `${lines} items`;
   return (
     <>
       <div className="flex flex-col gap-[18px]">
@@ -104,7 +103,7 @@ export function CouldntRead({
           {unreadable.length === 1 ? "It" : "They"} may be blurry or cut off.
           {read.length > 0 &&
             ` ${read.length === 1 ? "Page" : "Pages"} ${listed(read)} ${read.length === 1 ? "was" : "were"} read fine.`}
-          {lines > 0 && ` Your count has ${items}.`}
+          {lines > 0 && ` Your count has ${items(lines)}.`}
         </Header>
         <Paper label={`Photo of count sheet page ${unreadable[0]}`}>
           {children}

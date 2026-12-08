@@ -13,9 +13,16 @@ each have a folder and a layout that renders `TabBar` from
 `components/tab-bar.tsx`, which picks the tool's tabs by its `tool` prop.
 
 The order tool lives in `app/order`: Today (`/order`), Count (`/order/count`), Order
-(`/order/list`) and Guide (`/order/guide`); Today is a placeholder title so far.
-The switcher at the top of order Today (`app/order/tool-switcher.tsx`) opens a sheet
-linking to both tools. (planned) Prep Today gets the same switcher.
+(`/order/list`) and Guide (`/order/guide`). Today follows the business day: its
+checklist shows where tonight's count and order list are, with Edit back to the
+count's review once the count is submitted, and its main button leads to Count before
+then and to the order list after. It also shows the order guide's size and the last
+submitted day's totals (the day found by `lastSavedDate` in
+`app/order/count/count.ts`). The switcher at the top of order Today
+(`app/order/tool-switcher.tsx`) opens a sheet linking to both tools, each with its
+status for today: whether prep's prep list is built (`prepListBuilt` in
+`lib/tonight.ts`, on prep's calendar date) and whether tonight's count is submitted.
+(planned) Prep Today gets the same switcher.
 
 Guide lists the order guide by vendor with a search, read through `demoRestaurant`.
 Add item (`/order/guide/new`) and Edit item (`/order/guide/[id]`) share one form,
@@ -274,12 +281,16 @@ loads it, are in `db/demo.ts`, which opens no connection: `db/seed.ts` and Setti
 `resetDemo`, on the app's pooled connection, both call it. All the tables are in
 `db/schema.ts`, and their migrations in `drizzle/`.
 The app connects through `db/index.ts`, on Neon's pooled `DATABASE_URL`, and imports
-`server-only`. `lib/tonight.ts` reads tonight for prep Today, Adjust, Count and Prep;
-`app/(tabs)/error.tsx` stands in for a prep tab's screen that fails to load, and
-`app/(tabs)/restaurant/error.tsx` shows it under the Restaurant pills. The
+`server-only`. `lib/tonight.ts` reads tonight for prep Today, Adjust, Count and Prep,
+and whether its prep list is built for order Today's switcher;
+`app/(tabs)/error.tsx` stands in for a tab's screen that fails to load;
+`app/(tabs)/restaurant/error.tsx` shows it under the Restaurant pills and
+`app/order/error.tsx` under the order tool's tab bar. The
 restaurant's time zone is `TIME_ZONE` in `lib/time-zone.ts`: it sets tonight's date
-(`tonightsDate` in `lib/tonight.ts`) for prep Today, Adjust, Count and Prep, and the
-date `saveTonight`, `saveCount`, `buildPrepList` and `savePrepItem` check against,
+(`tonightsDate` in `lib/tonight.ts`) for prep Today, Adjust, Count and Prep and the
+prep status on order Today's switcher, the clock times `clockTime` in
+`app/(tabs)/shared.tsx` shows (Prep's print time and order Today's submit time), and
+the date `saveTonight`, `saveCount`, `buildPrepList` and `savePrepItem` check against,
 and the business date `saveGuideItem` and `importGuide` find today's lines by, and
 the seed uses it. The covers forecast and the prep calculation are plain functions in
 `lib/covers.ts` and `lib/prep.ts`, the sales import in `lib/sales.ts` and the guide
@@ -331,7 +342,7 @@ Rules both tools follow:
   recalculates the saved lines after the count is edited. The seed and
   `writeGuideItem`, for `saveGuideItem`, `importGuide` and `addToGuide`, use
   `orderAmount`, and Review inventory's `submitCount` calls `buildOrderList`; the
-  order list page calls `recalcOrderList` and `vendorBands`. Merging the sheet's lines
+  order list page and order Today call `recalcOrderList` and `vendorBands`. Merging the sheet's lines
   and the imported guide is `lib/order-merge.ts`: `mergePages` turns the sheet's pages
   into one line per item, `matchCountRows` pairs them with guide items by name,
   `mergeIntoCount` sums them into the lines a count already has, and `mergeOrderGuide`

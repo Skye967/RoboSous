@@ -159,9 +159,11 @@ export async function buildPrepList(input: {
   }
 
   // Prep shows the new list, and a Today this browser already visited is
-  // marked stale, for its checklist.
+  // marked stale, for its checklist, as is order Today, for the switcher's
+  // prep status.
   revalidatePath("/prep");
   revalidatePath("/");
+  revalidatePath("/order");
   return null;
 }
 

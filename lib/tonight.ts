@@ -74,6 +74,30 @@ export async function demoRestaurant() {
   return place ?? null;
 }
 
+// Whether the restaurant's prep list for tonight is built, for the order
+// tool's switcher. Tonight is prep's calendar date (tonightsDate), not the
+// order tool's 4am business date, so after midnight the two tools' statuses
+// are for different days, each the day its own Today shows.
+export async function prepListBuilt(restaurantId: number) {
+  const date = await tonightsDate();
+  const [built] = await db
+    .select({ id: prepList.id })
+    .from(prepList)
+    .innerJoin(
+      serviceForecast,
+      eq(serviceForecast.id, prepList.serviceForecastId),
+    )
+    .where(
+      and(
+        eq(serviceForecast.restaurantId, restaurantId),
+        eq(serviceForecast.date, date),
+        eq(serviceForecast.service, "dinner"),
+      ),
+    )
+    .limit(1);
+  return built !== undefined;
+}
+
 export type Tonight = NonNullable<Awaited<ReturnType<typeof getTonight>>>;
 
 // What Today, Adjust, Count and Prep read from the database for tonight.
