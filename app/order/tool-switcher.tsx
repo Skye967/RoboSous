@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useState } from "react";
+import { Suspense, use, useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { cn } from "cn";
 import {
@@ -17,7 +17,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { caption, overline, tapTarget } from "@/app/(tabs)/shared";
+import { bone, caption, overline, tapTarget } from "@/app/(tabs)/shared";
 
 const row =
   "flex min-h-[76px] items-center gap-3.5 rounded-2xl px-3.5 py-3 text-foreground";
@@ -25,8 +25,15 @@ const tile = "flex size-12 shrink-0 items-center justify-center rounded-[13px]";
 const name = "block text-lg leading-6 font-bold";
 const rowCaption = cn(caption, "block");
 
-// The top of order Today: names the tool and opens the sheet of RoboSous tools.
-export function ToolSwitcher() {
+// Each tool's status for today, under its name on the sheet: whether prep's
+// prep list is built, and whether tonight's count is submitted. Null when
+// there is no restaurant or they couldn't be read, which shows no statuses.
+export type Status = { prepBuilt: boolean; submitted: boolean } | null;
+
+// The top of order Today: names the tool and opens the sheet of RoboSous
+// tools. status is read while the switcher already shows, so the sheet can
+// open before it arrives; each row's status line shows a bar until then.
+export function ToolSwitcher({ status }: { status: Promise<Status> }) {
   // With cacheComponents, Today stays mounted but hidden after the chef leaves
   // it, keeping this state. The cleanup runs as it hides, so going back (or
   // Back) never finds the sheet open. onNavigate closes it on the tap, so it
@@ -92,6 +99,9 @@ export function ToolSwitcher() {
           <span className="min-w-0 flex-1">
             <span className={name}>Prep</span>
             <span className={rowCaption}>Forecast and prep list</span>
+            <Suspense fallback={<span className={statusBar} />}>
+              <PrepStatus status={status} />
+            </Suspense>
           </span>
           <ChevronRightIcon className="size-[18px] text-muted-foreground" />
         </Link>
@@ -111,6 +121,9 @@ export function ToolSwitcher() {
           <span className="min-w-0 flex-1">
             <span className={name}>Order</span>
             <span className={rowCaption}>Inventory count to order list</span>
+            <Suspense fallback={<span className={statusBar} />}>
+              <OrderStatus status={status} />
+            </Suspense>
           </span>
           <span className="text-sm font-semibold text-primary-text">
             You&apos;re here
@@ -118,5 +131,52 @@ export function ToolSwitcher() {
         </Link>
       </SheetContent>
     </Sheet>
+  );
+}
+
+// A bar standing in for a status line while it loads, at its height.
+const statusBar = cn(bone, "mt-1.5 block h-5 w-36");
+
+function PrepStatus({ status }: { status: Promise<Status> }) {
+  const read = use(status);
+  if (!read) return null;
+  return read.prepBuilt ? (
+    <StatusLine className="text-sage-text before:bg-sage">
+      Prep list done for today
+    </StatusLine>
+  ) : (
+    <StatusLine className="text-muted-foreground before:bg-muted-foreground">
+      Prep list not built yet
+    </StatusLine>
+  );
+}
+
+function OrderStatus({ status }: { status: Promise<Status> }) {
+  const read = use(status);
+  if (!read) return null;
+  return (
+    <StatusLine className="text-primary-text before:bg-primary">
+      {read.submitted ? "Order list ready" : "Order due tonight"}
+    </StatusLine>
+  );
+}
+
+// A tool's status with a dot before it, colored by className.
+function StatusLine({
+  className,
+  children,
+}: {
+  className: string;
+  children: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "mt-1.5 flex items-center gap-1.5 text-sm font-semibold before:size-2 before:rounded-full",
+        className,
+      )}
+    >
+      {children}
+    </span>
   );
 }

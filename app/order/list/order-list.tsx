@@ -12,6 +12,7 @@ import {
   editedChip,
   errorText,
   formatDay,
+  items,
   overline,
   pill,
   pillRow,
@@ -33,8 +34,6 @@ export type Line = Awaited<ReturnType<typeof orderLines>>[number] & {
   count: number | null;
   countChanged: boolean;
 };
-
-const items = (n: number) => (n === 1 ? "1 item" : `${n} items`);
 
 // The order list: tonight's order lines under their vendors (vendorBands),
 // each amount the app's (par − counted, rounded up) unless the chef changed

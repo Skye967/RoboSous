@@ -16,6 +16,7 @@ import {
   card,
   caption,
   errorText,
+  items,
   overline,
   pill,
   stickyFooter,
@@ -223,7 +224,7 @@ export function Review({
         <p className={cn(caption, "pt-1")}>
           {lines.length === 0
             ? "Nothing counted yet."
-            : `${lines.length === 1 ? "1 item" : `${lines.length} items`} counted${!submitted && newCount > 0 ? ` · ${newCount} new` : ""} · blank lines skipped`}
+            : `${items(lines.length)} counted${!submitted && newCount > 0 ? ` · ${newCount} new` : ""} · blank lines skipped`}
         </p>
         <div className="flex gap-2 pt-2">
           {photos.length > 0 && (
@@ -282,9 +283,7 @@ export function Review({
             {heading !== null && (
               <div className="flex items-center justify-between gap-3 bg-muted px-4 py-2.5">
                 <h2 className={cn(overline, "text-foreground")}>{heading}</h2>
-                <p className={cn(caption, "text-sm")}>
-                  {group.length === 1 ? "1 item" : `${group.length} items`}
-                </p>
+                <p className={cn(caption, "text-sm")}>{items(group.length)}</p>
               </div>
             )}
             <ul>

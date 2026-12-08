@@ -12,7 +12,6 @@ import { CheckIcon, PencilIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { BATCH_STEP, batchesToMake } from "@/lib/prep";
-import { TIME_ZONE } from "@/lib/time-zone";
 import type { Tonight } from "@/lib/tonight";
 import {
   DoneMark,
@@ -21,6 +20,7 @@ import {
   caption,
   card,
   chip,
+  clockTime,
   editedChip,
   errorText,
   formatDay,
@@ -523,17 +523,4 @@ function duration(minutes: number) {
   const rest = minutes % 60;
   if (hours === 0) return `${rest} min`;
   return rest ? `${hours} hr ${rest} min` : `${hours} hr`;
-}
-
-// "9:40am", in the restaurant's time zone. The space before AM may be a
-// narrow no-break one, so any whitespace is removed.
-function clockTime(date: Date) {
-  return date
-    .toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-      timeZone: TIME_ZONE,
-    })
-    .replace(/\s/g, "")
-    .toLowerCase();
 }

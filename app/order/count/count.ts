@@ -1,7 +1,7 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { del } from "@vercel/blob";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, lt, sql } from "drizzle-orm";
 import { type Transaction, db } from "@/db";
 import {
   countLine,
@@ -160,6 +160,9 @@ export function dayCount(
       status: inventoryCount.status,
       photos: inventoryCount.photos,
       readPhotos: inventoryCount.readPhotos,
+      // Once submitted, the submit time: the count's other writes refuse a
+      // submitted count, and edits after it write only its lines.
+      updatedAt: inventoryCount.updatedAt,
     })
     .from(inventoryCount)
     .where(
@@ -168,6 +171,24 @@ export function dayCount(
         eq(inventoryCount.businessDate, date),
       ),
     );
+}
+
+// The business date of the restaurant's last submitted count before date,
+// or undefined when there is none.
+export async function lastSavedDate(restaurantId: number, date: string) {
+  const [count] = await db
+    .select({ date: inventoryCount.businessDate })
+    .from(inventoryCount)
+    .where(
+      and(
+        eq(inventoryCount.restaurantId, restaurantId),
+        eq(inventoryCount.status, "submitted"),
+        lt(inventoryCount.businessDate, date),
+      ),
+    )
+    .orderBy(desc(inventoryCount.businessDate))
+    .limit(1);
+  return count?.date;
 }
 
 // The lines of the restaurant's count for the business date, in position

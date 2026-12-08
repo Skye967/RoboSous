@@ -2,11 +2,12 @@ import { CheckIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { cn } from "cn";
 import { buttonVariants } from "@/components/ui/button";
 import type { containerEnum } from "@/db/schema";
+import { TIME_ZONE } from "@/lib/time-zone";
 
 // Classes, labels and pieces shared by the prep Today, Adjust, Count and Prep
 // screens and Restaurant's Sales, Dishes, Recipes and Settings. The order
-// tool's switcher and guide screens (app/order) import many of them too, so a
-// change here shows there as well.
+// tool's screens (app/order) import many of them too, so a change here shows
+// there as well.
 
 export const card = "flex flex-col rounded-2xl border bg-card p-5 shadow-sm";
 // A card holding one thing to edit, as on Adjust and Count.
@@ -205,6 +206,22 @@ export function formatDay(date: string, options: Intl.DateTimeFormatOptions) {
     timeZone: "UTC",
     ...options,
   });
+}
+
+// "1 item" or "12 items".
+export const items = (n: number) => (n === 1 ? "1 item" : `${n} items`);
+
+// "9:40am", in the restaurant's time zone. The space before AM may be a
+// narrow no-break one, so any whitespace is removed.
+export function clockTime(date: Date) {
+  return date
+    .toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: TIME_ZONE,
+    })
+    .replace(/\s/g, "")
+    .toLowerCase();
 }
 
 // A filled sage check when done, else an empty ring; the step or line it
