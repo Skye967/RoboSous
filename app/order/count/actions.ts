@@ -6,9 +6,7 @@ import { put } from "@vercel/blob";
 import { and, eq, max, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { type Transaction, db } from "@/db";
-import { countLine, guideItem, inventoryCount, orderLine } from "@/db/schema";
-import { businessDate, isLocked } from "@/lib/business-date";
-import { uniqueViolation } from "@/lib/db-errors";
+import { countLine, inventoryCount, orderLine } from "@/db/schema";
 import {
   MAX_PAGES,
   MAX_PAGE_BYTES,
@@ -16,15 +14,29 @@ import {
   PAGE_TYPES,
   type PageType,
   buildOrderList,
+  orderAmount,
   round6,
   unreadPages,
 } from "@/lib/order";
 import { matchCountRows, mergeIntoCount, mergePages } from "@/lib/order-merge";
-import { TIME_ZONE } from "@/lib/time-zone";
 import { demoRestaurant } from "@/lib/tonight";
 import { guideItems } from "../guide/guide";
 import { id, inputSchema, vendorNamed, writeGuideItem } from "../guide/write";
-import { dayCount, drop } from "./count";
+import {
+  type Field,
+  NO_RESTAURANT,
+  type Problem,
+  type Result,
+  dayCount,
+  dayProblem,
+  drop,
+  itemGone,
+  itemNamed,
+  itemOf,
+  lineGone,
+  onCount,
+  refresh,
+} from "./count";
 import { loadPage, readPage } from "./read";
 
 const page = z.object({
@@ -41,18 +53,9 @@ const retake = page.extend({ old: z.url() });
 const remove = z.object({ date: z.iso.date(), url: z.url() });
 const read = z.object({ date: z.iso.date() });
 
-// final: sending the page again can't save it.
-type Problem = { error: string; final?: true };
-type Result = Problem | null;
-
 const PROBLEM = {
   file: {
     error: `Only a photo or a PDF under ${MAX_PAGE_MB} MB can be added.`,
-    final: true,
-  },
-  locked: { error: "This day is locked.", final: true },
-  outdated: {
-    error: "This page is out of date. Go back to Today.",
     final: true,
   },
   full: { error: `A count can have up to ${MAX_PAGES} pages.`, final: true },
@@ -63,8 +66,6 @@ const PROBLEM = {
     error: "Your pages changed while they were read. Read them again.",
     final: true,
   },
-  lineGone: { error: "That line was already changed. Check the list again." },
-  itemGone: { error: "That item is no longer in your order guide." },
   noLines: { error: "Add the items you counted first.", final: true },
   unread: { error: "Read the new pages on Take inventory first.", final: true },
   newNames: {
@@ -79,18 +80,6 @@ const PROBLEM = {
   },
 } as const;
 
-// A page writes only to today's count; a day whose business date has passed
-// is locked, and a page left open across 4am still sends its own date. A
-// refusal refreshes the screen, so it shows the day it is now.
-function dayProblem(date: string): Result {
-  const now = new Date();
-  let problem: Result = null;
-  if (isLocked(date, now, TIME_ZONE)) problem = PROBLEM.locked;
-  else if (date !== businessDate(now, TIME_ZONE)) problem = PROBLEM.outdated;
-  if (problem) revalidatePath("/order", "layout");
-  return problem;
-}
-
 // A zod failure on the file is the chef's to fix; any other field comes from
 // the screen, so it gets the action's own message.
 function parseProblem(error: z.ZodError, message: string): Problem {
@@ -102,25 +91,20 @@ function parseProblem(error: z.ZodError, message: string): Problem {
 // The page was retaken or removed since the screen showed it, so the screen
 // is refreshed to show what the count holds now.
 function goneNow() {
-  revalidatePath("/order", "layout");
-  return PROBLEM.gone;
+  return refresh(PROBLEM.gone);
 }
 
 // Tonight's count is gone or has no pages since the screen showed it, such as
 // after a reset, so the screen is refreshed.
 function noPagesNow() {
-  revalidatePath("/order", "layout");
-  return PROBLEM.noPages;
+  return refresh(PROBLEM.noPages);
 }
 
 // Tonight's count was submitted since the screen showed it, so the screen is
 // refreshed, which opens its review.
 function submittedNow() {
-  revalidatePath("/order", "layout");
-  return PROBLEM.submitted;
+  return refresh(PROBLEM.submitted);
 }
-
-const NO_RESTAURANT = { error: "No restaurant yet.", final: true } as const;
 
 // The page's blob path, named by its id, so a page sent again after a lost
 // reply has the same one.
@@ -384,8 +368,7 @@ export async function readSheet(
           !sameList(now.photos, count.photos) ||
           !sameList(now.readPhotos, count.readPhotos)
         ) {
-          revalidatePath("/order", "layout");
-          return PROBLEM.changed;
+          return refresh(PROBLEM.changed);
         }
         const lines = await tx
           .select({
@@ -457,52 +440,71 @@ const toGuideInput = inputSchema
   .omit({ id: true })
   .extend({ date: z.iso.date(), lineId: id });
 
-type Field = { error: string; field?: "name" } | null;
-
-// Runs write on tonight's count, locked for update, while it is a draft:
-// review edits stop once the order list is built from it. A refusal must be
-// returned before the first write, since returning from the transaction
-// commits it. unique maps a unique index a write broke to its refusal, and
-// the screen is refreshed, as it may be behind the database; any other
-// failure gives failed.
-async function onDraft(
+// Runs write on tonight's count while it is a draft (onCount): Submit, and
+// writes that rename, merge or remove lines, which an order list built from
+// it wouldn't follow (followCount follows counts saved or added).
+function onDraft(
   date: string,
   failed: string,
-  write: (
-    tx: Transaction,
-    count: {
-      id: number;
-      restaurantId: number;
-      photos: string[];
-      readPhotos: string[];
-    },
-  ) => Promise<Field | Problem>,
-  unique?: (index: string) => Field | undefined,
-): Promise<Field | Problem> {
-  const problem = dayProblem(date);
-  if (problem) return problem;
-  try {
-    const place = await demoRestaurant();
-    if (!place) return NO_RESTAURANT;
-    const result = await db.transaction(async (tx) => {
-      const [count] = await dayCount(tx, place.id, date).for("update");
-      if (!count) return noPagesNow();
-      if (count.status !== "draft") return submittedNow();
-      return write(tx, { ...count, restaurantId: place.id });
-    });
-    if (result) return result;
-  } catch (error) {
-    const index = uniqueViolation(error);
-    const refused = typeof index === "string" ? unique?.(index) : undefined;
-    if (refused) {
-      revalidatePath("/order", "layout");
-      return refused;
-    }
-    console.error(`${failed}:`, error);
-    return { error: `${failed}. Try again.` };
+  write: Parameters<typeof onCount>[4],
+  unique?: Parameters<typeof onCount>[5],
+) {
+  return onCount(
+    date,
+    failed,
+    noPagesNow,
+    (status) => (status === "draft" ? null : submittedNow()),
+    write,
+    unique,
+  );
+}
+
+// Runs write on tonight's count, a draft or submitted (onCount): its counts
+// can still change once the order list is built, which then follows them
+// (followCount).
+function onReview(
+  date: string,
+  failed: string,
+  write: Parameters<typeof onCount>[4],
+  unique?: Parameters<typeof onCount>[5],
+) {
+  return onCount(date, failed, noPagesNow, () => null, write, unique);
+}
+
+// Keeps a submitted count's order list in step with a count line just saved
+// or added: the order line paired with it, by guide item or by name, gets the
+// app's amount for the new count. Its chef values stay, so a chef amount set
+// against another count shows Count changed (recalcOrderList). Whether there
+// was a paired line.
+async function followCount(
+  tx: Transaction,
+  countId: number,
+  line: { guideItemId: number | null; name: string; quantity: number },
+) {
+  const [ordered] = await tx
+    .select({ id: orderLine.id, par: orderLine.par })
+    .from(orderLine)
+    .where(
+      and(
+        eq(orderLine.inventoryCountId, countId),
+        or(
+          line.guideItemId === null
+            ? undefined
+            : eq(orderLine.guideItemId, line.guideItemId),
+          eq(sql`lower(${orderLine.name})`, sql`lower(${line.name})`),
+        ),
+      ),
+    );
+  if (ordered) {
+    await tx
+      .update(orderLine)
+      .set({
+        amountApp: orderAmount(ordered.par, line.quantity),
+        updatedAt: new Date(),
+      })
+      .where(eq(orderLine.id, ordered.id));
   }
-  revalidatePath("/order", "layout");
-  return null;
+  return ordered !== undefined;
 }
 
 // A line of the count, or undefined when it has gone since the screen showed
@@ -521,55 +523,39 @@ async function lineOf(tx: Transaction, countId: number, lineId: number) {
   return line;
 }
 
-// A guide item of the restaurant, or undefined when it was deleted.
-async function itemOf(tx: Transaction, restaurantId: number, itemId: number) {
-  const [item] = await tx
-    .select({ id: guideItem.id, name: guideItem.name, unit: guideItem.unit })
-    .from(guideItem)
-    .where(
-      and(eq(guideItem.id, itemId), eq(guideItem.restaurantId, restaurantId)),
-    );
-  return item;
-}
-
-// A line or item the screen refers to has gone, so it is refreshed.
-function lineGone() {
-  revalidatePath("/order", "layout");
-  return PROBLEM.lineGone;
-}
-
-function itemGone() {
-  revalidatePath("/order", "layout");
-  return PROBLEM.itemGone;
-}
-
 // Saves the chef's count of a line, from its steppers and partials, and marks
 // it changed by the chef. Null when saved.
 export async function saveQuantity(input: z.input<typeof quantityInput>) {
   const parsed = quantityInput.safeParse(input);
   if (!parsed.success) return { error: "Couldn't save. Try again." };
   const { date, lineId, quantity } = parsed.data;
-  return onDraft(date, "Couldn't save", async (tx, count) => {
+  return onReview(date, "Couldn't save", async (tx, count) => {
     const [saved] = await tx
       .update(countLine)
       .set({ quantity, changedByChef: true, updatedAt: new Date() })
       .where(
         and(eq(countLine.id, lineId), eq(countLine.inventoryCountId, count.id)),
       )
-      .returning({ id: countLine.id });
-    return saved ? null : lineGone();
+      .returning({ guideItemId: countLine.guideItemId, name: countLine.name });
+    if (!saved) return lineGone();
+    if (count.status === "submitted") {
+      await followCount(tx, count.id, { ...saved, quantity });
+    }
+    return null;
   });
 }
 
 // Adds a guide item the sheet doesn't have, such as one on a page that
 // couldn't be read, after the count's lines. Review offers only items not
 // counted yet; an item the count already has, sent from a stale screen, is
-// refused by count_line's unique keys. Null when added.
+// refused by count_line's unique keys. Once submitted, its order line, one
+// the chef added on the order list, follows (followCount), or one is added.
+// Null when added.
 export async function addLine(input: z.input<typeof addInput>) {
   const parsed = addInput.safeParse(input);
   if (!parsed.success) return { error: "Couldn't add the item. Try again." };
   const { date, itemId, quantity } = parsed.data;
-  return onDraft(
+  return onReview(
     date,
     "Couldn't add the item",
     async (tx, count) => {
@@ -588,6 +574,19 @@ export async function addLine(input: z.input<typeof addInput>) {
         position: (last?.position ?? -1) + 1,
         addedByChef: true,
       });
+      if (
+        count.status === "submitted" &&
+        !(await followCount(tx, count.id, {
+          guideItemId: item.id,
+          name: item.name,
+          quantity,
+        }))
+      ) {
+        const [line] = buildOrderList([item], [{ name: item.name, quantity }]);
+        await tx
+          .insert(orderLine)
+          .values({ inventoryCountId: count.id, ...line });
+      }
       return null;
     },
     () => ({ error: "That item is already on your count." }),
@@ -664,16 +663,7 @@ export async function addToGuide(input: z.input<typeof toGuideInput>) {
     async (tx, count) => {
       const line = await lineOf(tx, count.id, lineId);
       if (!line || line.guideItemId !== null) return lineGone();
-      const [item] = await tx
-        .select({ id: guideItem.id })
-        .from(guideItem)
-        .where(
-          and(
-            eq(guideItem.restaurantId, count.restaurantId),
-            eq(sql`lower(${guideItem.name})`, sql`lower(${name})`),
-          ),
-        );
-      if (item) return taken;
+      if (await itemNamed(tx, count.restaurantId, name)) return taken;
       if (line.name !== name) {
         await tx
           .update(countLine)
@@ -725,7 +715,7 @@ export async function removeLine(input: z.input<typeof lineInput>) {
 }
 
 // Submits tonight's count and builds its order list (buildOrderList): one
-// line per counted guide item, grouped by vendor. Refused while a page isn't
+// line per counted guide item. Refused while a page isn't
 // read yet or a name not in the order guide is left, as both would leave
 // items off the order list. A count already submitted is left as it is. Null
 // when submitted; the phone then opens the order list.
@@ -749,11 +739,10 @@ export async function submitCount(input: z.input<typeof read>) {
     if (lines.some((line) => line.guideItemId === null)) {
       return PROBLEM.newNames;
     }
-    const { vendors } = buildOrderList(
+    const ordered = buildOrderList(
       await guideItems(tx, count.restaurantId),
       lines,
     );
-    const ordered = vendors.flatMap((v) => v.lines);
     if (ordered.length > 0) {
       await tx
         .insert(orderLine)

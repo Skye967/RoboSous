@@ -69,17 +69,11 @@ export type GuideItem = {
 };
 
 // A new order list from a submitted count: one line per counted guide item,
-// at or above par too with an amount of 0, grouped by vendor. Vendors and
-// their lines keep the order guide comes in, so the caller's query sets it. A
-// guide item with no count line wasn't counted and gets no line; notCounted
-// totals them. Count lines pair with guide items on lower(name), as
-// recalcOrderList pairs lines with count lines (orderLine in db/schema.ts). A
-// count line whose name isn't in the guide (its item was deleted) gets no
-// line.
-//
-// This groups a fresh list only. The saved list, with the chef's vendor
-// changes and added lines, groups under vendor_name_chef first (orderLine in
-// db/schema.ts).
+// at or above par too with an amount of 0, in the order the guide comes in.
+// A guide item with no count line wasn't counted and gets no line. Count
+// lines pair with guide items on lower(name), as recalcOrderList pairs lines
+// with count lines (orderLine in db/schema.ts). A count line whose name isn't
+// in the guide (its item was deleted) gets no line.
 export function buildOrderList(
   guide: GuideItem[],
   countLines: { name: string; quantity: number }[],
@@ -87,54 +81,29 @@ export function buildOrderList(
   const counts = new Map(
     countLines.map((l) => [l.name.toLowerCase(), l.quantity]),
   );
-  const vendors = new Map<
-    string,
-    {
-      guideItemId: number;
-      name: string;
-      unit: string;
-      vendorName: string;
-      par: number | null;
-      amountApp: number | null;
-    }[]
-  >();
-  let atPar = 0;
-  let notCounted = 0;
-  for (const item of guide) {
+  return guide.flatMap((item) => {
     const count = counts.get(item.name.toLowerCase());
-    if (count === undefined) {
-      notCounted++;
-      continue;
-    }
-    const amountApp = orderAmount(item.par, count);
-    if (amountApp === 0) atPar++;
-    const lines = vendors.get(item.vendorName) ?? [];
-    lines.push({
+    if (count === undefined) return [];
+    return {
       guideItemId: item.id,
       name: item.name,
       unit: item.unit,
       vendorName: item.vendorName,
       par: item.par,
-      amountApp,
-    });
-    vendors.set(item.vendorName, lines);
-  }
-  return {
-    vendors: [...vendors].map(([vendorName, lines]) => ({ vendorName, lines })),
-    atPar,
-    notCounted,
-  };
+      amountApp: orderAmount(item.par, count),
+    };
+  });
 }
 
 // The saved order lines against the count as it is now, after an edit. Each
 // line pairs with its count line on lower(name), as on orderLine in
 // db/schema.ts, and amountApp is recalculated from the line's own par; a line
-// whose item is no longer counted keeps its place with amountApp null. Adding
-// or dropping lines is the rebuild's job, not this. amountChef stays.
-// countChanged marks a chef amount set against a different count than now,
-// only where the app has an amount to offer instead: the note's "app now says
-// N", and what Reset to app goes back to. A line with no par or no longer
-// counted isn't flagged.
+// whose item is no longer counted keeps its place with amountApp null.
+// amountChef stays. count is the item's count now, null when it isn't counted. countChanged
+// marks a chef amount set against a different count than now, only where the
+// app has an amount to offer instead: the note's "app now says N", and what
+// Reset to app goes back to. A line with no par or no longer counted isn't
+// flagged.
 export function recalcOrderList<
   T extends {
     name: string;
@@ -151,6 +120,7 @@ export function recalcOrderList<
     const amountApp = count === null ? null : orderAmount(line.par, count);
     return {
       ...line,
+      count,
       amountApp,
       countChanged:
         line.amountChef !== null &&
@@ -158,4 +128,33 @@ export function recalcOrderList<
         line.countAtEdit !== count,
     };
   });
+}
+
+// The saved order list in bands, one per vendor: the chef's vendor for the
+// day when set, else the guide's, ignoring case, as orderLine in
+// db/schema.ts groups lines, headed as its first line spells it. Bands and
+// lines keep the order lines come in, so the caller's query sets it. A line
+// at par the chef hasn't given an amount has nothing to order and goes in
+// atPar rather than rows; one the chef set to 0 stays a row.
+export function vendorBands<
+  T extends {
+    vendorName: string;
+    vendorNameChef: string | null;
+    amountApp: number | null;
+    amountChef: number | null;
+  },
+>(lines: T[]) {
+  const bands = new Map<
+    string,
+    { vendorName: string; rows: T[]; atPar: T[] }
+  >();
+  for (const line of lines) {
+    const vendorName = line.vendorNameChef ?? line.vendorName;
+    const key = vendorName.toLowerCase();
+    const band = bands.get(key) ?? { vendorName, rows: [], atPar: [] };
+    const atPar = line.amountApp === 0 && line.amountChef === null;
+    (atPar ? band.atPar : band.rows).push(line);
+    bands.set(key, band);
+  }
+  return [...bands.values()];
 }

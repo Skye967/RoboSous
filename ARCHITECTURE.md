@@ -13,9 +13,9 @@ each have a folder and a layout that renders `TabBar` from
 `components/tab-bar.tsx`, which picks the tool's tabs by its `tool` prop.
 
 The order tool lives in `app/order`: Today (`/order`), Count (`/order/count`), Order
-(`/order/list`) and Guide (`/order/guide`); Today and Order are placeholder titles
-so far. The switcher at the top of order Today (`app/order/tool-switcher.tsx`)
-opens a sheet linking to both tools. (planned) Prep Today gets the same switcher.
+(`/order/list`) and Guide (`/order/guide`); Today is a placeholder title so far.
+The switcher at the top of order Today (`app/order/tool-switcher.tsx`) opens a sheet
+linking to both tools. (planned) Prep Today gets the same switcher.
 
 Guide lists the order guide by vendor with a search, read through `demoRestaurant`.
 Add item (`/order/guide/new`) and Edit item (`/order/guide/[id]`) share one form,
@@ -98,8 +98,9 @@ Review inventory (`/order/count/review`).
 Review inventory (`app/order/count/review`) lists the lines through `dayLines` in
 `count.ts`, in a band per heading in the order each first appears, and the lines the
 chef added with no heading in an Added by you band after them. Its Server Actions are
-in `app/order/count/actions.ts` and run through `onDraft`, which locks the day's count
-and refuses once it's submitted. Tapping a line opens its steppers and ¼ ½ ¾ partials,
+in `app/order/count/actions.ts` and run through `onCount` in `count.ts`, which locks
+the day's count; `onDraft` also refuses once it's submitted, and `onReview`, for the
+counts and Add item, doesn't. Tapping a line opens its steppers and ¼ ½ ¾ partials,
 which save the line's whole quantity on each tap (`saveQuantity`) and mark the line
 changed by the chef (`changed_by_chef`). View sheet shows the photos full screen. Add
 page goes back to Take inventory. Add item (`addLine`) adds a guide item the count
@@ -111,9 +112,24 @@ has one) and Remove (`removeLine`). Add to order guide writes the item through
 Submit inventory, off while a page isn't read yet or a new name is left, waits for the
 counts saving ahead of it and stops if one failed, then calls `submitCount`, which
 marks the count submitted and inserts the order lines `buildOrderList` makes from it,
-then opens the order list. The review is read-only while that runs and once submitted,
-and Count then opens it in place of Take inventory. While a draft has pages not read
-into its lines, the review says so.
+then opens the order list. The review is read-only while that runs. Once submitted,
+Count opens it in place of Take inventory, and its counts and Add item still save:
+`followCount` then gives the line's order line the app's amount for the new count,
+keeping the chef's values, and `addLine` adds one for an item newly counted. Pages,
+and a name not in the guide (left by deleting its item), can't change after submit.
+While a draft has pages not read into its lines, the review says so.
+
+The order list (`app/order/list`) shows "No order list yet" until today's count
+is submitted. Then it reads the day's order lines through `orderLines` in `count.ts`,
+recalculates their app amounts against the count with `recalcOrderList`, which also
+marks a chef amount set against another count, and groups them under their vendors
+with `vendorBands`. Its Server Actions, in `app/order/list/actions.ts`, run through
+`onCount` and refuse until the count is submitted: `saveAmount` sets the chef's amount
+and `count_at_edit`, or clears both for Reset to app; `changeVendor` sets the day's
+vendor; `addItem` adds a guide item that isn't counted or listed, and `addOneOff` an
+item not in the guide under the vendor it is added from, each with the chef's amount.
+Add item also offers lines at par, and picking one sets its chef amount
+(`saveAmount`). None of them change the order guide.
 
 The prep tool's Restaurant tab lives in `app/(tabs)/restaurant`, under the prep tab
 bar, which lights Restaurant on all of its sections. Its layout puts the sections,
@@ -301,26 +317,26 @@ spreadsheet numbers it. A row with more or fewer cells than the header is read
 as it is, and blank rows are skipped. The Restaurant sections read and write the first
 restaurant, through `demoRestaurant` in `lib/tonight.ts`.
 
-(planned) The order tool's phone screens (Today, Count, Order, Guide) turn a photo of
-the paper inventory count into an order list grouped by vendor.
+The order tool's Count, Order and Guide screens turn a photo of the paper inventory
+count into an order list grouped by vendor.
 
 Rules both tools follow:
 
 - **Logic is plain functions** with no I/O: plain data in, plain data out, each tested
   beside it. Prep's forecast is `lib/covers.ts` and `lib/prep.ts`: prep Today calls
-  `lib/covers.ts`, and so do Adjust's form, for its live totals, and its Server Action;
-  `buildPrepList` calls the rest, and the prep list `batchesToMake`. The order math is
-  `lib/order.ts`: `orderAmount` is the app's amount for one item, `buildOrderList`
-  builds a new list from a submitted count, and `recalcOrderList` recalculates the
-  saved lines after the count is edited. The seed and `writeGuideItem`, for
-  `saveGuideItem`, `importGuide` and `addToGuide`, use `orderAmount`, and Review
-  inventory's `submitCount` calls `buildOrderList`; (planned) the order list's Server
-  Actions call `recalcOrderList`. Merging the sheet's lines and the imported guide is
-  `lib/order-merge.ts`: `mergePages` turns the sheet's pages into one line per item,
-  `matchCountRows` pairs them with guide items by name, `mergeIntoCount` sums them into
-  the lines a count already has, and `mergeOrderGuide` sorts an imported guide into
-  new, updated and unchanged items; the Guide import and `importGuide` call
-  `mergeOrderGuide`, and Count's `readSheet` calls the other three.
+  `lib/covers.ts`, and so do Adjust's form, for its live totals, and its Server
+  Action; `buildPrepList` calls the rest, and the prep list `batchesToMake`. The order
+  math is `lib/order.ts`: `orderAmount` is the app's amount for one item,
+  `buildOrderList` builds a new list from a submitted count, and `recalcOrderList`
+  recalculates the saved lines after the count is edited. The seed and
+  `writeGuideItem`, for `saveGuideItem`, `importGuide` and `addToGuide`, use
+  `orderAmount`, and Review inventory's `submitCount` calls `buildOrderList`; the
+  order list page calls `recalcOrderList` and `vendorBands`. Merging the sheet's lines
+  and the imported guide is `lib/order-merge.ts`: `mergePages` turns the sheet's pages
+  into one line per item, `matchCountRows` pairs them with guide items by name,
+  `mergeIntoCount` sums them into the lines a count already has, and `mergeOrderGuide`
+  sorts an imported guide into new, updated and unchanged items; the Guide import and
+  `importGuide` call `mergeOrderGuide`, and Count's `readSheet` calls the other three.
 - **Reads happen in Server Components and never write.** A read that needs the clock
   or the database calls `io()` first and sits inside `<Suspense>`, so the build
   prerenders only the shell around it. A `"use cache"` function is the exception: it
@@ -361,7 +377,7 @@ Invariants the code relies on:
   chef last set `amount_chef`, null when the item wasn't counted, and set only while
   `amount_chef` is, which a check enforces. `vendor_name` is the guide's vendor and
   follows guide edits; `vendor_name_chef` is the chef's Change vendor for that day and
-  wins over them. (planned) Reset to app sets `amount_chef` and `count_at_edit` back to
+  wins over them. Reset to app sets `amount_chef` and `count_at_edit` back to
   null and leaves the vendor; changing the vendor back saves `vendor_name_chef` as
   null. When the count has since changed, the line shows "Count changed · app now
   says N".
@@ -393,7 +409,7 @@ Invariants the code relies on:
   Count shows it as "—"; a count of 0 is a row.
 - **No `count_line` row means not counted**, and unlike prep it is not 0. A blank
   line on the sheet doesn't become a row: `mergePages` drops it, and `readSheet`
-  saves what it returns. (planned) The order list counts it in the not-counted note
+  saves what it returns. The order list counts it in the not-counted note
   and leaves it off unless the chef adds it by hand.
 - **`prep_item.forecast_amount` and `batches_app` are stored**, not recalculated on
   read. They are saved when the list is built, so the batches don't shift under the
@@ -453,24 +469,23 @@ Invariants the code relies on:
   Reading the sheet saves a name not in the guide as a draft line with no guide
   item, and a unit of "each" if none was written; review fixes it to the right item,
   adds it to the guide, or removes it, and `submitCount` refuses a count with such a
-  line left. (planned) The order list's Add item can also add a one-off for that day
-  with no guide item, with a unit and a vendor the chef picks or types.
+  line left. The order list's Add item can also add a one-off for that day with no
+  guide item, with a unit the chef picks, under the vendor it is added from.
 - **An order line pairs with its count line by name.** When a guide item's name
   changes, `saveGuideItem` renames both in the same write. Review changes a count
-  line's name or guide item only on a draft, before the day has order lines, and is
-  read-only once they're built; (planned) when the count is edited after that, its
-  order lines follow. A day has one order line per item, so a write that would add or
-  rename a line onto one the day already has merges the two, keeping the existing
+  line's name or guide item only on a draft, before the day has order lines. After
+  that its counts can still change and Add item still adds, and the order lines
+  follow in place (`followCount`), so the chef's values and the lines the chef added
+  (`added_by_chef`) stay. A day has one order line per item, so a write that would add
+  or rename a line onto one the day already has merges the two, keeping the existing
   line's chef values; a guide item rename onto such a name is refused instead.
-  Rebuilding the order list updates lines in place and keeps the ones the chef added
-  (`added_by_chef`).
 - **One `inventory_count` per restaurant per business date**, and the day's count and
   order lines hang off it. The business day ends at 4am restaurant time, so between
   midnight and 4am it is still the day before, unlike prep's tonight. `businessDate`
   in `lib/business-date.ts` works it out in a given time zone, and `isLocked` whether
   a day's business date has passed, so the lock is worked out rather than stored.
-  The order tool passes them `TIME_ZONE`. (planned) Server Actions refuse writes to a
-  locked day.
+  The order tool passes them `TIME_ZONE`. The count's and the order list's Server
+  Actions refuse writes to a locked day (`dayProblem` in `app/order/count/count.ts`).
 
 ## Forecast rules
 

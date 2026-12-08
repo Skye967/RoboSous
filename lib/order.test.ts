@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildOrderList, orderAmount, recalcOrderList } from "./order";
+import {
+  buildOrderList,
+  orderAmount,
+  recalcOrderList,
+  vendorBands,
+} from "./order";
 
 describe("orderAmount", () => {
   it("rounds up to a whole unit", () => {
@@ -30,74 +35,53 @@ describe("buildOrderList", () => {
     { id: 5, name: "Thyme", unit: "bunch", vendorName: "Produce", par: 6 },
   ];
 
-  it("lists counted items only, grouped by vendor in guide order", () => {
+  it("lists counted items only, in guide order", () => {
     const list = buildOrderList(guide, [
       { name: "burrata", quantity: 4 },
       { name: "Heavy cream", quantity: 0.5 },
       { name: "Lemons", quantity: 1 },
       { name: "Parmesan", quantity: 1 },
     ]);
-    expect(list.vendors).toEqual([
+    expect(list).toEqual([
       {
+        guideItemId: 1,
+        name: "Heavy cream",
+        unit: "case",
         vendorName: "Dairy",
-        lines: [
-          {
-            guideItemId: 1,
-            name: "Heavy cream",
-            unit: "case",
-            vendorName: "Dairy",
-            par: 2,
-            amountApp: 2,
-          },
-          {
-            guideItemId: 3,
-            name: "Burrata",
-            unit: "each",
-            vendorName: "Dairy",
-            par: 12,
-            amountApp: 8,
-          },
-          {
-            guideItemId: 4,
-            name: "Parmesan",
-            unit: "lb",
-            vendorName: "Dairy",
-            par: null,
-            amountApp: null,
-          },
-        ],
+        par: 2,
+        amountApp: 2,
       },
       {
+        guideItemId: 2,
+        name: "Lemons",
+        unit: "case",
         vendorName: "Produce",
-        lines: [
-          {
-            guideItemId: 2,
-            name: "Lemons",
-            unit: "case",
-            vendorName: "Produce",
-            par: 1,
-            amountApp: 0,
-          },
-        ],
+        par: 1,
+        amountApp: 0,
+      },
+      {
+        guideItemId: 3,
+        name: "Burrata",
+        unit: "each",
+        vendorName: "Dairy",
+        par: 12,
+        amountApp: 8,
+      },
+      {
+        guideItemId: 4,
+        name: "Parmesan",
+        unit: "lb",
+        vendorName: "Dairy",
+        par: null,
+        amountApp: null,
       },
     ]);
-  });
-
-  it("totals the items at par and the items not counted", () => {
-    const list = buildOrderList(guide, [
-      { name: "Heavy cream", quantity: 3 },
-      { name: "Lemons", quantity: 1 },
-      { name: "Parmesan", quantity: 0 },
-    ]);
-    // Parmesan has no par, so it isn't at par.
-    expect(list.atPar).toBe(2);
-    expect(list.notCounted).toBe(2);
   });
 
   it("leaves out a count line whose guide item was deleted", () => {
-    const list = buildOrderList(guide, [{ name: "Shallots", quantity: 2 }]);
-    expect(list.vendors).toEqual([]);
-    expect(list.notCounted).toBe(5);
+    expect(buildOrderList(guide, [{ name: "Shallots", quantity: 2 }])).toEqual(
+      [],
+    );
   });
 });
 
@@ -118,7 +102,12 @@ describe("recalcOrderList", () => {
       [line],
       [{ name: "burrata", quantity: 10 }],
     );
-    expect(recalced).toEqual({ ...line, amountApp: 2, countChanged: false });
+    expect(recalced).toEqual({
+      ...line,
+      count: 10,
+      amountApp: 2,
+      countChanged: false,
+    });
   });
 
   it("keeps the chef's amount and flags the changed count", () => {
@@ -126,7 +115,12 @@ describe("recalcOrderList", () => {
       [edited],
       [{ name: "Burrata", quantity: 10 }],
     );
-    expect(recalced).toEqual({ ...edited, amountApp: 2, countChanged: true });
+    expect(recalced).toEqual({
+      ...edited,
+      count: 10,
+      amountApp: 2,
+      countChanged: true,
+    });
   });
 
   it("doesn't flag a chef amount when the count is the same", () => {
@@ -143,6 +137,7 @@ describe("recalcOrderList", () => {
     const reset = { ...edited, amountChef: null, countAtEdit: null };
     expect(recalcOrderList([reset], counts)[0]).toEqual({
       ...reset,
+      count: 10,
       amountApp: 2,
       countChanged: false,
     });
@@ -153,6 +148,7 @@ describe("recalcOrderList", () => {
     const [stillUncounted] = recalcOrderList([uncounted], []);
     expect(stillUncounted).toEqual({
       ...uncounted,
+      count: null,
       amountApp: null,
       countChanged: false,
     });
@@ -168,6 +164,7 @@ describe("recalcOrderList", () => {
     const [noLongerCounted] = recalcOrderList([edited], []);
     expect(noLongerCounted).toEqual({
       ...edited,
+      count: null,
       amountApp: null,
       countChanged: false,
     });
@@ -179,8 +176,52 @@ describe("recalcOrderList", () => {
     );
     expect(recalced).toEqual({
       ...noPar,
+      count: 10,
       amountApp: null,
       countChanged: false,
     });
+  });
+});
+
+describe("vendorBands", () => {
+  const line = {
+    name: "Burrata",
+    vendorName: "Dairy",
+    vendorNameChef: null as string | null,
+    amountApp: 3 as number | null,
+    amountChef: null as number | null,
+  };
+
+  it("groups under the chef's vendor when set, keeping the lines' order", () => {
+    const bands = vendorBands([
+      { ...line, name: "A" },
+      { ...line, name: "B", vendorNameChef: "Produce" },
+      { ...line, name: "C" },
+    ]);
+    expect(bands.map((b) => [b.vendorName, b.rows.map((l) => l.name)])).toEqual(
+      [
+        ["Dairy", ["A", "C"]],
+        ["Produce", ["B"]],
+      ],
+    );
+  });
+
+  it("puts vendors that differ only in case in one band", () => {
+    const bands = vendorBands([
+      { ...line, name: "A" },
+      { ...line, name: "B", vendorNameChef: "dairy" },
+    ]);
+    expect(bands).toHaveLength(1);
+    expect(bands[0].vendorName).toBe("Dairy");
+  });
+
+  it("splits out lines at par, but not a chef's 0", () => {
+    const [band] = vendorBands([
+      { ...line, name: "A", amountApp: 0 },
+      { ...line, name: "B", amountApp: 0, amountChef: 0 },
+      { ...line, name: "C", amountApp: null },
+    ]);
+    expect(band.atPar.map((l) => l.name)).toEqual(["A"]);
+    expect(band.rows.map((l) => l.name)).toEqual(["B", "C"]);
   });
 });

@@ -119,3 +119,45 @@ export function SearchItems({
     </label>
   );
 }
+
+// Items to pick from under their vendors (byVendor), as Review inventory's
+// and the order list's Add item list them; detail is each item's caption.
+export function ItemRows({
+  groups,
+  disabled,
+  detail,
+  onPick,
+}: {
+  groups: Map<string, GuideItem[]>;
+  disabled: boolean;
+  detail: (item: GuideItem) => string;
+  onPick: (item: GuideItem) => void;
+}) {
+  return (
+    <div className="flex flex-col">
+      {[...groups].map(([vendor, rows]) => (
+        <div key={vendor} role="group" aria-label={vendor}>
+          <p className={cn(overline, "py-2")}>{vendor}</p>
+          {rows.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              disabled={disabled}
+              onClick={() => onPick(item)}
+              className="flex min-h-15 w-full items-center gap-2.5 border-t py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block text-[17px] leading-[22px] font-semibold">
+                  {item.name}
+                </span>
+                <span className={cn(caption, "block text-sm")}>
+                  {detail(item)}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}

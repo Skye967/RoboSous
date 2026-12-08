@@ -21,7 +21,7 @@ import {
   stickyFooter,
   withError,
 } from "@/app/(tabs)/shared";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { type GuideItem, unitWord } from "@/lib/order";
 import { saveQuantity, submitCount } from "../actions";
 import type { dayLines } from "../count";
@@ -37,7 +37,10 @@ export type Line = Awaited<ReturnType<typeof dayLines>>[number];
 // headings in the order they first appear, for the chef to check against
 // the photos and fix before Submit builds the order list. A name not in the
 // order guide opens a sheet to add it, pick the item it should be, or remove
-// it; Submit waits until none is left. Once submitted, it is read-only.
+// it; Submit waits until none is left. Once submitted, the counts can still
+// change and Add item still adds, and the order list follows them; pages and
+// new names can't, as they rename, merge or remove lines, which the order
+// list doesn't follow.
 export function Review({
   date,
   submitted,
@@ -73,8 +76,8 @@ export function Review({
     (shown, [id, quantity]: [number, number]) =>
       new Map(shown).set(id, quantity),
   );
-  // Set when Submit is tapped, and cleared if it or a count saving ahead of
-  // it fails, as CountForm's toPrep.
+  // Set when Submit or Open order list is tapped, and cleared if it or a
+  // count saving ahead of it fails, as CountForm's toPrep.
   const [toList, setToList] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [viewing, setViewing] = useState(false);
@@ -101,8 +104,8 @@ export function Review({
     };
   }, []);
 
-  // The order list opens once the saves ahead of Submit and Submit are done,
-  // as Count opens Prep.
+  // The order list opens once the saves ahead of it are done, and on a draft
+  // Submit too, as Count opens Prep.
   useEffect(() => {
     if (!pending && toList) router.push("/order/list");
   }, [pending, toList, router]);
@@ -133,24 +136,32 @@ export function Review({
     });
   }
 
-  function submit() {
+  // Submit, or once submitted, Open order list.
+  function toOrderList() {
     if (toList) return;
     setSubmitError(null);
     setToList(true);
     startTransition(async () => {
-      // A count that didn't save would be left out of the order list, and
-      // the review can't be edited once submitted, so Submit waits for the
-      // saves ahead of it and stops if the latest of any line failed.
+      // A count that didn't save would be left out of the order list, so this
+      // waits for the saves ahead of it and stops if the latest of any line
+      // failed.
       const saved = await Promise.all(
-        lines.map((l) => saves.current.get(l.id) ?? true),
+        lines
+          .filter((l) => !locked(l))
+          .map((l) => saves.current.get(l.id) ?? true),
       );
       if (saved.includes(false)) {
         setToList(false);
         if (onReview.current) {
-          setSubmitError("A count didn't save. Tap it again, then submit.");
+          setSubmitError(
+            submitted
+              ? "A count didn't save. Tap it again, then open the order list."
+              : "A count didn't save. Tap it again, then submit.",
+          );
         }
         return;
       }
+      if (submitted) return;
       let result: { error: string } | null;
       try {
         result = await submitCount({ date });
@@ -177,9 +188,13 @@ export function Review({
   const vendors = [...new Set(guide.map((item) => item.vendorName))];
   const counted = new Set(lines.flatMap((l) => l.guideItemId ?? []));
 
-  // Nothing can change while Submit is building the order list, or once
-  // it's built.
-  const readOnly = submitted || toList;
+  // Nothing can change while Submit is building the order list. Once it's
+  // built, a name not in the order guide (one whose item was deleted since)
+  // can't be sorted out, as Pick item, Add to order guide and Remove are for
+  // a draft.
+  const busy = submitted ? "Opening order list…" : "Building order list…";
+  const locked = (line: Line) => submitted && line.guideItemId === null;
+  const inert = (line: Line) => toList || locked(line);
 
   // A band per heading, in the order each first appears, as the sheet has
   // it. A read line with no heading is under the last heading above it, as
@@ -208,7 +223,7 @@ export function Review({
         <p className={cn(caption, "pt-1")}>
           {lines.length === 0
             ? "Nothing counted yet."
-            : `${lines.length === 1 ? "1 item" : `${lines.length} items`} counted${newCount > 0 ? ` · ${newCount} new` : ""} · blank lines skipped`}
+            : `${lines.length === 1 ? "1 item" : `${lines.length} items`} counted${!submitted && newCount > 0 ? ` · ${newCount} new` : ""} · blank lines skipped`}
         </p>
         <div className="flex gap-2 pt-2">
           {photos.length > 0 && (
@@ -221,7 +236,7 @@ export function Review({
               View sheet
             </button>
           )}
-          {!readOnly && (
+          {!submitted && !toList && (
             <Link
               href="/order/count"
               // Replaced, so going back from Take inventory can't reach this
@@ -276,6 +291,7 @@ export function Review({
               {group.map((line) => {
                 const quantity = current(line);
                 const isNew = line.guideItemId === null;
+                const readOnly = inert(line);
                 const note = isNew
                   ? readOnly
                     ? "Not in your order guide"
@@ -380,7 +396,7 @@ export function Review({
             </ul>
           </div>
         ))}
-        {!readOnly && (
+        {!toList && (
           <button
             type="button"
             className="flex min-h-13 items-center gap-2 border-t px-4 text-left text-[15px] font-semibold text-primary-text outline-none first:border-t-0 focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -398,52 +414,42 @@ export function Review({
 
       <div className={stickyFooter}>
         {submitted ? (
-          <Link
-            href="/order/list"
-            className={cn(buttonVariants({ size: "cta" }))}
-          >
+          <Button size="cta" className="flex-col gap-0" onClick={toOrderList}>
             Open order list
-          </Link>
+            {toList && <Busy text={busy} />}
+          </Button>
         ) : (
-          <>
-            <Button
-              size="cta"
-              className="flex-col gap-0"
-              disabled={unread > 0 || newCount > 0 || lines.length === 0}
-              onClick={submit}
-            >
-              Submit inventory
-              {toList ? (
-                <span className="flex items-center gap-1.5 text-sm leading-[18px] font-medium">
-                  <LoaderCircleIcon
-                    aria-hidden="true"
-                    className="size-3.5 animate-spin motion-reduce:animate-none"
-                  />
-                  Building order list…
-                </span>
-              ) : unread > 0 ? (
+          <Button
+            size="cta"
+            className="flex-col gap-0"
+            disabled={unread > 0 || newCount > 0 || lines.length === 0}
+            onClick={toOrderList}
+          >
+            Submit inventory
+            {toList ? (
+              <Busy text={busy} />
+            ) : unread > 0 ? (
+              <span className="text-sm leading-[18px] font-medium tabular-nums">
+                {unread === 1 ? "1 new page" : `${unread} new pages`} to read
+              </span>
+            ) : (
+              newCount > 0 && (
                 <span className="text-sm leading-[18px] font-medium tabular-nums">
-                  {unread === 1 ? "1 new page" : `${unread} new pages`} to read
+                  {newCount === 1 ? "1 new name" : `${newCount} new names`} to
+                  sort out
                 </span>
-              ) : (
-                newCount > 0 && (
-                  <span className="text-sm leading-[18px] font-medium tabular-nums">
-                    {newCount === 1 ? "1 new name" : `${newCount} new names`} to
-                    sort out
-                  </span>
-                )
-              )}
-            </Button>
-            {/* A change inside the button isn't announced, so this says it. */}
-            <span role="status" className="sr-only">
-              {toList && "Building order list…"}
-            </span>
-            {submitError && (
-              <p role="alert" className={cn(errorText, "pt-2")}>
-                {submitError}
-              </p>
+              )
             )}
-          </>
+          </Button>
+        )}
+        {/* A change inside the button isn't announced, so this says it. */}
+        <span role="status" className="sr-only">
+          {toList && busy}
+        </span>
+        {submitError && (
+          <p role="alert" className={cn(errorText, "pt-2")}>
+            {submitError}
+          </p>
         )}
       </div>
 
@@ -470,5 +476,18 @@ export function Review({
         onOpenChange={setPickerOpen}
       />
     </div>
+  );
+}
+
+// The line under the footer's button while it waits.
+function Busy({ text }: { text: string }) {
+  return (
+    <span className="flex items-center gap-1.5 text-sm leading-[18px] font-medium">
+      <LoaderCircleIcon
+        aria-hidden="true"
+        className="size-3.5 animate-spin motion-reduce:animate-none"
+      />
+      {text}
+    </span>
   );
 }
