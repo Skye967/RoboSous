@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { z } from "zod";
 import { cn } from "cn";
 import {
   NoRestaurant,
@@ -10,22 +9,30 @@ import {
   caption,
   card,
   formatDay,
-  items,
   overline,
-  pill,
   resetButton,
-  tapTarget,
+  shortDay,
 } from "@/app/(tabs)/shared";
 import { db } from "@/db";
 import { countLine, inventoryCount, orderLine } from "@/db/schema";
 import { businessDate } from "@/lib/business-date";
 import { periodStart } from "@/lib/accuracy";
 import { type By, addDays, period } from "@/lib/history";
-import { recalcOrderList, vendorBands } from "@/lib/order";
+import { dayOrder, guideVendors } from "@/lib/order";
 import { TIME_ZONE } from "@/lib/time-zone";
 import { demoRestaurant } from "@/lib/tonight";
 import { dayCount, submittedBefore } from "../count/count";
 import { guideItems } from "../guide/guide";
+import {
+  StepLink,
+  VendorPills,
+  dayHref,
+  historyDate,
+  historyHref,
+  historyQuery,
+  orderSummary,
+  pickVendor,
+} from "./links";
 
 export default function History({ searchParams }: PageProps<"/order/history">) {
   return (
@@ -57,34 +64,22 @@ export default function History({ searchParams }: PageProps<"/order/history">) {
   );
 }
 
-// ?by=month for the month view, ?at= a day in the period, ?vendor= the
-// vendor filter. Each falls back on its own, so a bad one keeps the others.
-// An at before 2000 falls back too: Date.UTC reads years 0 to 99 as 19xx,
-// and a year before 0 makes a date the database refuses.
-const params = z.object({
-  by: z.enum(["week", "month"]).catch("week"),
-  at: z.iso
-    .date()
-    .refine((date) => date >= "2000-01-01")
-    .optional()
-    .catch(undefined),
-  vendor: z.string().optional().catch(undefined),
+// historyQuery's ?by= and ?vendor=, and ?at= a day in the period, which
+// falls back on its own too, as does an at before 2000 (historyDate).
+const params = historyQuery.extend({
+  at: historyDate.optional().catch(undefined),
 });
-
-// A history link, leaving out what is the default.
-function historyHref(by: By, at?: string, vendor?: string) {
-  const query = new URLSearchParams();
-  if (by === "month") query.set("by", by);
-  if (at) query.set("at", at);
-  if (vendor) query.set("vendor", vendor);
-  const search = query.toString();
-  return search ? `/order/history?${search}` : "/order/history";
-}
 
 type Day =
   | { date: string; kind: "today"; href: string }
   | { date: string; kind: "closed" }
-  | { date: string; kind: "saved"; items: number; vendors: number };
+  | {
+      date: string;
+      kind: "saved";
+      href: string;
+      items: number;
+      vendors: number;
+    };
 
 async function Loaded({
   searchParams,
@@ -153,10 +148,10 @@ async function Loaded({
 
   // The guide's vendors, which stay the same from period to period. A day's
   // own vendor, a one-off's or one the chef changed it to, isn't offered.
-  const vendors = [...new Set(guide.map((item) => item.vendorName))];
-  const vendor = vendors.find(
-    (name) => name.toLowerCase() === asked.vendor?.toLowerCase(),
-  );
+  const vendors = guideVendors(guide);
+  const vendor = pickVendor(vendors, asked.vendor);
+  const countedOn = Map.groupBy(counted, (l) => l.date);
+  const orderedOn = Map.groupBy(ordered, (l) => l.date);
 
   // Newest first, from today or the period's end back to its start or the
   // first saved day; with no saved day, today alone, if the period holds it. A day in between with
@@ -175,23 +170,17 @@ async function Loaded({
         });
       }
     } else if (savedDates.has(date)) {
-      // A day's totals as order Today counts them: the rows of its
-      // vendorBands, leaving out lines at par.
-      const bands = vendorBands(
-        recalcOrderList(
-          ordered.filter((l) => l.date === date),
-          counted.filter((l) => l.date === date),
-        ),
-      ).filter(
-        (band) =>
-          band.rows.length > 0 &&
-          (!vendor || band.vendorName.toLowerCase() === vendor.toLowerCase()),
+      const { bands, rows } = dayOrder(
+        orderedOn.get(date) ?? [],
+        countedOn.get(date) ?? [],
+        vendor,
       );
-      if (vendor && bands.length === 0) continue;
+      if (vendor && rows === 0) continue;
       days.push({
         date,
         kind: "saved",
-        items: bands.reduce((n, band) => n + band.rows.length, 0),
+        href: dayHref(date, by, vendor),
+        items: rows,
         vendors: bands.length,
       });
     } else if (!vendor) {
@@ -225,12 +214,12 @@ async function Loaded({
       </nav>
 
       <div className="flex items-center gap-2">
-        <PeriodLink
+        <StepLink
           href={earlier && historyHref(by, earlier, vendor)}
           label={`Previous ${by}`}
         >
           <ChevronLeftIcon aria-hidden="true" className="size-5 stroke-[2.5]" />
-        </PeriodLink>
+        </StepLink>
         <div className="min-w-0 flex-1 text-center">
           <p className="font-heading text-[22px] leading-7 font-semibold">
             {rangeLabel(by, from, to)}
@@ -242,7 +231,7 @@ async function Loaded({
               ` · ${savedShown} ${savedShown === 1 ? "day" : "days"} with ${vendor}`}
           </p>
         </div>
-        <PeriodLink
+        <StepLink
           href={later && historyHref(by, later, vendor)}
           label={`Next ${by}`}
         >
@@ -250,32 +239,15 @@ async function Loaded({
             aria-hidden="true"
             className="size-5 stroke-[2.5]"
           />
-        </PeriodLink>
+        </StepLink>
       </div>
 
-      {vendors.length > 0 && (
-        // py-1.5 keeps the pills' tapTarget overlays inside the row, which
-        // clips them where it scrolls.
-        <nav
-          aria-label="Show days with an order from"
-          className="-mx-4 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-4 py-1.5"
-        >
-          {[undefined, ...vendors].map((name) => (
-            <Link
-              key={name ?? ""}
-              href={historyHref(by, asked.at, name)}
-              aria-current={name === vendor ? "page" : undefined}
-              className={cn(
-                pill,
-                "shrink-0 whitespace-nowrap",
-                "aria-[current=page]:border-2 aria-[current=page]:border-primary aria-[current=page]:bg-primary-tint aria-[current=page]:text-primary-text-strong",
-              )}
-            >
-              {name ?? "All vendors"}
-            </Link>
-          ))}
-        </nav>
-      )}
+      <VendorPills
+        label="Show days with an order from"
+        vendors={vendors}
+        vendor={vendor}
+        href={(name) => historyHref(by, asked.at, name)}
+      />
 
       {days.length === 0 && (
         <section
@@ -288,7 +260,7 @@ async function Loaded({
             Nothing this {by}.
             {!vendor &&
               first !== undefined &&
-              ` History starts ${formatDay(first, { weekday: "short", month: "short", day: "numeric" })}.`}
+              ` History starts ${shortDay(first)}.`}
             {earlier && " Try the ‹ button to look further back."}
           </p>
           {/* A period before the first saved day, or before today's with
@@ -365,40 +337,8 @@ function weekHead(start: string, from: string, to: string) {
   return spanLabel(start > from ? start : from, end < to ? end : to);
 }
 
-// ‹ or › to the period either side, switched off at an end of the history,
-// as Sales' NightLink.
-function PeriodLink({
-  href,
-  label,
-  children,
-}: {
-  href?: string;
-  label: string;
-  children: React.ReactNode;
-}) {
-  const round =
-    "flex size-11 shrink-0 items-center justify-center rounded-full bg-muted";
-  return href ? (
-    <Link
-      href={href}
-      aria-label={label}
-      className={cn(
-        round,
-        tapTarget,
-        "outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-      )}
-    >
-      {children}
-    </Link>
-  ) : (
-    <span aria-hidden="true" className={cn(round, "opacity-35")}>
-      {children}
-    </span>
-  );
-}
-
 // A day's row: its date tile, its name and its totals. Today's links to
-// where tonight's count or order list is.
+// where tonight's count or order list is, and a saved day's to its past day.
 function DayRow({
   day,
   today,
@@ -415,8 +355,12 @@ function DayRow({
       : day.date === yesterday
         ? "Yesterday"
         : formatDay(day.date, { weekday: "long" });
+  // The tile is hidden from screen readers, which read the date before the
+  // title instead, "Nov 17, Tuesday", except on today's row, titled Today.
+  // Before, so its digits never run into a caption starting with a number.
   const tile = (
     <span
+      aria-hidden="true"
       className={cn(
         "flex h-13 w-12 shrink-0 flex-col items-center justify-center rounded-xl",
         day.kind === "today" && "border-[1.5px] border-primary bg-card",
@@ -441,50 +385,46 @@ function DayRow({
   const text = (sub: React.ReactNode, subClass?: string) => (
     <span className="min-w-0 flex-1">
       <span className="block text-[17px] leading-[22px] font-semibold">
+        {day.kind !== "today" && (
+          <span className="sr-only">
+            {formatDay(day.date, { month: "short", day: "numeric" })},{" "}
+          </span>
+        )}
         {title}
       </span>
       <span className={cn(caption, "block text-sm", subClass)}>{sub}</span>
     </span>
   );
 
-  if (day.kind === "today") {
+  if (day.kind === "closed") {
     return (
-      <li className="border-t first:border-t-0">
-        <Link
-          href={day.href}
-          className={cn(
-            row,
-            "bg-primary-tint/50 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
-          )}
-        >
-          {tile}
-          {text("In progress · locks at 4am", "text-primary-text")}
-          <ChevronRightIcon
-            aria-hidden="true"
-            className="size-[18px] text-muted-foreground"
-          />
-        </Link>
+      <li
+        className={cn(row, "border-t text-muted-foreground first:border-t-0")}
+      >
+        {tile}
+        {text("Closed · nothing saved")}
       </li>
     );
   }
   return (
-    <li
-      className={cn(
-        row,
-        "border-t first:border-t-0",
-        day.kind === "closed" && "text-muted-foreground",
-      )}
-    >
-      {tile}
-      {day.kind === "closed"
-        ? text("Closed · nothing saved")
-        : text(
-            day.items === 0
-              ? "Nothing ordered"
-              : vendor
-                ? `${items(day.items)} from ${vendor}`
-                : `${items(day.items)} · ${day.vendors} ${day.vendors === 1 ? "vendor" : "vendors"}`,
-          )}
+    <li className="border-t first:border-t-0">
+      <Link
+        href={day.href}
+        className={cn(
+          row,
+          "outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+          day.kind === "today" && "bg-primary-tint/50",
+        )}
+      >
+        {tile}
+        {day.kind === "today"
+          ? text("In progress · locks at 4am", "text-primary-text")
+          : text(orderSummary(day.items, day.vendors, vendor))}
+        <ChevronRightIcon
+          aria-hidden="true"
+          className="size-[18px] text-muted-foreground"
+        />
+      </Link>
     </li>
   );
 }

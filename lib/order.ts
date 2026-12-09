@@ -135,7 +135,8 @@ export function recalcOrderList<
 // db/schema.ts groups lines, headed as its first line spells it. Bands and
 // lines keep the order lines come in, so the caller's query sets it. A line
 // at par the chef hasn't given an amount has nothing to order and goes in
-// atPar rather than rows; one the chef set to 0 stays a row.
+// atPar rather than rows; one the chef set to 0 stays a row. The band key's
+// SQL twin is listVendor in app/order/count/count.ts; change them together.
 export function vendorBands<
   T extends {
     vendorName: string;
@@ -157,4 +158,97 @@ export function vendorBands<
     bands.set(key, band);
   }
   return [...bands.values()];
+}
+
+// The vendors of guide's items, once each, in the order guideItems in
+// app/order/guide/guide.ts gives them: by name ignoring case. A name can't
+// repeat in another case, as vendor_name in db/schema.ts holds names unique
+// ignoring case.
+export function guideVendors(guide: { vendorName: string }[]) {
+  return [...new Set(guide.map((item) => item.vendorName))];
+}
+
+// A day's order as History, the past day and order Today count it: the bands
+// of vendorBands with rows, only vendor's (ignoring case) when given, and
+// rows, how many rows they hold, as OrderList's header counts its items.
+export function dayOrder<
+  T extends {
+    name: string;
+    vendorName: string;
+    vendorNameChef: string | null;
+    par: number | null;
+    amountChef: number | null;
+    countAtEdit: number | null;
+  },
+>(
+  lines: T[],
+  countLines: { name: string; quantity: number }[],
+  vendor?: string,
+) {
+  const bands = vendorBands(recalcOrderList(lines, countLines)).filter(
+    (band) =>
+      band.rows.length > 0 &&
+      (!vendor || band.vendorName.toLowerCase() === vendor.toLowerCase()),
+  );
+  return { bands, rows: bands.reduce((n, band) => n + band.rows.length, 0) };
+}
+
+// A count's lines in a band per heading, in the order each first appears, as
+// the sheet has it. A read line with no heading is under the last heading
+// above it, as on a page that starts without repeating it; lines before any
+// heading are a band with a null heading. Lines the chef added (addLine in
+// app/order/count/actions.ts, which gives them no heading) come last, under
+// Added by you.
+export function sheetBands<
+  T extends { section: string | null; addedByChef: boolean },
+>(lines: T[]) {
+  const groups = new Map<string, { heading: string | null; lines: T[] }>();
+  let last: string | null = null;
+  for (const line of lines.filter((l) => !l.addedByChef)) {
+    last = line.section ?? last;
+    const key = last ?? "";
+    const group = groups.get(key) ?? { heading: last, lines: [] };
+    group.lines.push(line);
+    groups.set(key, group);
+  }
+  const added = lines.filter((l) => l.addedByChef);
+  const bands = [...groups.values()];
+  if (added.length > 0) bands.push({ heading: "Added by you", lines: added });
+  return bands;
+}
+
+// Each of a count's lines' line in the last saved count, by the line's id,
+// for those that have one. A line pairs with the last count's line for the
+// same guide item, as a guide rename renames only that day's lines; else
+// with the one of its name, ignoring case, if that one isn't linked to an
+// item, or this line isn't and no line of the count is linked to that one's
+// item (it is then paired by item already). A count holds one line per
+// guide item and one per name ignoring case (countLine's unique keys in
+// db/schema.ts), so no last line pairs twice.
+export function lastCounts<
+  T extends { id: number; name: string; guideItemId: number | null },
+  L extends { name: string; guideItemId: number | null },
+>(lines: T[], lastLines: L[]) {
+  const byItem = new Map(
+    lastLines.flatMap((l) =>
+      l.guideItemId === null ? [] : [[l.guideItemId, l] as const],
+    ),
+  );
+  const byName = new Map(lastLines.map((l) => [l.name.toLowerCase(), l]));
+  const dayItems = new Set(lines.flatMap((l) => l.guideItemId ?? []));
+  const pairs = new Map<number, L>();
+  for (const line of lines) {
+    const item =
+      line.guideItemId === null ? undefined : byItem.get(line.guideItemId);
+    const named = byName.get(line.name.toLowerCase());
+    const last =
+      item ??
+      (named &&
+      (named.guideItemId === null ||
+        (line.guideItemId === null && !dayItems.has(named.guideItemId)))
+        ? named
+        : undefined);
+    if (last) pairs.set(line.id, last);
+  }
+  return pairs;
 }

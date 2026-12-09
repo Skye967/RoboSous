@@ -17,13 +17,15 @@ import {
   outlineButton,
   overline,
   sageChip,
+  shortDay,
   stickyFooter,
   tapTarget,
 } from "@/app/(tabs)/shared";
 import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/db";
 import { businessDate } from "@/lib/business-date";
-import { recalcOrderList, vendorBands } from "@/lib/order";
+import { addDays } from "@/lib/history";
+import { dayOrder, guideVendors } from "@/lib/order";
 import { TIME_ZONE } from "@/lib/time-zone";
 import { demoRestaurant, prepListBuilt } from "@/lib/tonight";
 import { dayCount, dayLines, lastSavedDate, orderLines } from "./count/count";
@@ -111,8 +113,8 @@ async function Loaded() {
     lastSavedDate(place.id, date),
   ]);
   const submitted = count?.status === "submitted";
-  const toOrderNow = toOrder(saved, counted);
-  const vendors = [...new Set(guide.map((item) => item.vendorName))];
+  const toOrderNow = dayOrder(saved, counted).rows;
+  const vendors = guideVendors(guide);
 
   return (
     <>
@@ -199,18 +201,6 @@ async function Loaded() {
   );
 }
 
-// The number of items on a day's order list: the rows of its vendorBands, as
-// OrderList's header counts them, leaving out lines at par.
-function toOrder(
-  saved: Awaited<ReturnType<typeof orderLines>>,
-  counted: Awaited<ReturnType<typeof dayLines>>,
-) {
-  return vendorBands(recalcOrderList(saved, counted)).reduce(
-    (n, band) => n + band.rows.length,
-    0,
-  );
-}
-
 // day, the last submitted day before date (undefined if none), with its
 // totals; date marks it Yesterday. In its own Suspense boundary because it
 // waits on the last day's lines, which the other cards don't need.
@@ -229,8 +219,6 @@ async function PastDays({
         dayLines(restaurantId, day),
       ])
     : [[], []];
-  const yesterday = new Date(`${date}T00:00:00Z`);
-  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
 
   return (
     <section aria-label="Past days" className={cn(card, "gap-3 px-5 py-4")}>
@@ -246,15 +234,12 @@ async function PastDays({
       {day ? (
         <div>
           <p className="text-lg font-semibold">
-            {day === yesterday.toISOString().slice(0, 10) && "Yesterday · "}
-            {formatDay(day, {
-              weekday: "short",
-              month: "short",
-              day: "numeric",
-            })}
+            {day === addDays(date, -1) && "Yesterday · "}
+            {shortDay(day)}
           </p>
           <p className={caption}>
-            {items(toOrder(saved, counted))} ordered · {counted.length} counted
+            {items(dayOrder(saved, counted).rows)} ordered · {counted.length}{" "}
+            counted
           </p>
         </div>
       ) : (

@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   buildOrderList,
+  dayOrder,
+  guideVendors,
+  lastCounts,
   orderAmount,
   recalcOrderList,
+  sheetBands,
   vendorBands,
 } from "./order";
 
@@ -223,5 +227,148 @@ describe("vendorBands", () => {
     ]);
     expect(band.atPar.map((l) => l.name)).toEqual(["A"]);
     expect(band.rows.map((l) => l.name)).toEqual(["B", "C"]);
+  });
+});
+
+describe("dayOrder", () => {
+  const line = {
+    name: "Burrata",
+    vendorName: "Dairy",
+    vendorNameChef: null as string | null,
+    par: 4 as number | null,
+    amountChef: null as number | null,
+    countAtEdit: null as number | null,
+  };
+  const counts = [
+    { name: "A", quantity: 1 },
+    { name: "B", quantity: 1 },
+    { name: "C", quantity: 9 },
+  ];
+
+  it("keeps the bands with rows and totals them", () => {
+    const { bands, rows } = dayOrder(
+      [
+        { ...line, name: "A" },
+        { ...line, name: "B" },
+        { ...line, name: "C", vendorName: "Produce" },
+      ],
+      counts,
+    );
+    expect(bands.map((b) => b.vendorName)).toEqual(["Dairy"]);
+    expect(rows).toBe(2);
+  });
+
+  it("keeps only the vendor's band, by the chef's vendor, ignoring case", () => {
+    const { bands, rows } = dayOrder(
+      [
+        { ...line, name: "A" },
+        { ...line, name: "B", vendorNameChef: "Produce" },
+      ],
+      counts,
+      "produce",
+    );
+    expect(bands.map((b) => b.rows.map((l) => l.name))).toEqual([["B"]]);
+    expect(rows).toBe(1);
+  });
+});
+
+describe("sheetBands", () => {
+  const line = (name: string, section: string | null, addedByChef = false) => ({
+    name,
+    section,
+    addedByChef,
+  });
+  const shape = (
+    bands: ReturnType<typeof sheetBands<ReturnType<typeof line>>>,
+  ) => bands.map((b) => [b.heading, b.lines.map((l) => l.name)]);
+
+  it("bands by heading in the order each first appears", () => {
+    const bands = sheetBands([
+      line("Onions", "Walk-in"),
+      line("Flour", "Dry storage"),
+      line("Cream", "Walk-in"),
+    ]);
+    expect(shape(bands)).toEqual([
+      ["Walk-in", ["Onions", "Cream"]],
+      ["Dry storage", ["Flour"]],
+    ]);
+  });
+
+  it("puts a line with no heading under the last heading above it", () => {
+    const bands = sheetBands([line("Onions", "Walk-in"), line("Lemons", null)]);
+    expect(shape(bands)).toEqual([["Walk-in", ["Onions", "Lemons"]]]);
+  });
+
+  it("bands lines before any heading under a null heading", () => {
+    const bands = sheetBands([line("Salt", null), line("Onions", "Walk-in")]);
+    expect(shape(bands)).toEqual([
+      [null, ["Salt"]],
+      ["Walk-in", ["Onions"]],
+    ]);
+  });
+
+  it("puts the chef's lines last, under Added by you", () => {
+    expect(
+      shape(sheetBands([line("Basil", null, true), line("Onions", "Walk-in")])),
+    ).toEqual([
+      ["Walk-in", ["Onions"]],
+      ["Added by you", ["Basil"]],
+    ]);
+    expect(shape(sheetBands([line("Onions", "Walk-in")]))).toEqual([
+      ["Walk-in", ["Onions"]],
+    ]);
+  });
+});
+
+describe("lastCounts", () => {
+  const line = (id: number, name: string, guideItemId: number | null) => ({
+    id,
+    name,
+    guideItemId,
+  });
+  const names = (pairs: Map<number, { name: string }>) =>
+    Object.fromEntries([...pairs].map(([id, l]) => [id, l.name]));
+
+  it("pairs by guide item across a rename", () => {
+    const pairs = lastCounts(
+      [line(1, "Yellow onion", 5)],
+      [line(0, "Onion", 5)],
+    );
+    expect(names(pairs)).toEqual({ 1: "Onion" });
+  });
+
+  it("pairs by name, ignoring case, when either line is unlinked", () => {
+    expect(
+      names(lastCounts([line(1, "basil", null)], [line(0, "Basil", 7)])),
+    ).toEqual({ 1: "Basil" });
+    expect(
+      names(lastCounts([line(1, "Basil", 7)], [line(0, "basil", null)])),
+    ).toEqual({ 1: "basil" });
+  });
+
+  it("doesn't pair lines linked to different items by name", () => {
+    expect(lastCounts([line(1, "Onion", 9)], [line(0, "Onion", 5)]).size).toBe(
+      0,
+    );
+  });
+
+  it("doesn't pair a line paired by item again by name", () => {
+    const pairs = lastCounts(
+      [line(1, "Yellow onion", 5), line(2, "Onion", null)],
+      [line(0, "Onion", 5)],
+    );
+    expect(names(pairs)).toEqual({ 1: "Onion" });
+  });
+});
+
+describe("guideVendors", () => {
+  it("lists each vendor once, in the guide's order", () => {
+    expect(
+      guideVendors([
+        { vendorName: "Dairy" },
+        { vendorName: "Dairy" },
+        { vendorName: "Produce" },
+      ]),
+    ).toEqual(["Dairy", "Produce"]);
   });
 });

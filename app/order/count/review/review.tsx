@@ -13,22 +13,29 @@ import { useRouter } from "next/navigation";
 import { ImageIcon, LoaderCircleIcon, PlusIcon } from "lucide-react";
 import { cn } from "cn";
 import {
-  card,
+  bandHead,
   caption,
+  card,
   errorText,
   items,
   overline,
   pill,
+  shownQuantity,
   stickyFooter,
   withError,
 } from "@/app/(tabs)/shared";
 import { Button } from "@/components/ui/button";
-import { type GuideItem, unitWord } from "@/lib/order";
+import {
+  type GuideItem,
+  guideVendors,
+  sheetBands,
+  unitWord,
+} from "@/lib/order";
 import { saveQuantity, submitCount } from "../actions";
 import type { dayLines } from "../count";
 import { ItemPicker, type PickerMode } from "./item-picker";
 import { NewNameSheet } from "./new-name";
-import { QuantityControl, shownQuantity } from "./quantity";
+import { QuantityControl } from "./quantity";
 import { SAVE_FAILED } from "./sheet";
 import { ViewSheet } from "./view-sheet";
 
@@ -186,7 +193,7 @@ export function Review({
       ? line.quantity
       : (quantities.get(line.id) ?? line.quantity);
   const newCount = lines.filter((l) => l.guideItemId === null).length;
-  const vendors = [...new Set(guide.map((item) => item.vendorName))];
+  const vendors = guideVendors(guide);
   const counted = new Set(lines.flatMap((l) => l.guideItemId ?? []));
 
   // Nothing can change while Submit is building the order list. Once it's
@@ -197,22 +204,7 @@ export function Review({
   const locked = (line: Line) => submitted && line.guideItemId === null;
   const inert = (line: Line) => toList || locked(line);
 
-  // A band per heading, in the order each first appears, as the sheet has
-  // it. A read line with no heading is under the last heading above it, as
-  // on a page that starts without repeating it. Lines the chef added
-  // (addLine, which gives them no heading) come last, under Added by you.
-  const groups = new Map<string, { heading: string | null; lines: Line[] }>();
-  let last: string | null = null;
-  for (const line of lines.filter((l) => !l.addedByChef)) {
-    last = line.section ?? last;
-    const key = last ?? "";
-    const group = groups.get(key) ?? { heading: last, lines: [] };
-    group.lines.push(line);
-    groups.set(key, group);
-  }
-  const added = lines.filter((l) => l.addedByChef);
-  const bands = [...groups.values()];
-  if (added.length > 0) bands.push({ heading: "Added by you", lines: added });
+  const bands = sheetBands(lines);
 
   return (
     <div className="flex flex-1 flex-col gap-3.5">
@@ -281,7 +273,7 @@ export function Review({
             aria-label={heading ?? undefined}
           >
             {heading !== null && (
-              <div className="flex items-center justify-between gap-3 bg-muted px-4 py-2.5">
+              <div className={bandHead}>
                 <h2 className={cn(overline, "text-foreground")}>{heading}</h2>
                 <p className={cn(caption, "text-sm")}>{items(group.length)}</p>
               </div>
@@ -331,6 +323,8 @@ export function Review({
                     </span>
                   </>
                 );
+                // The past day's Row (app/order/history/[date]/page.tsx)
+                // copies these rows' classes; change them together.
                 const rowClass =
                   "flex min-h-16 w-full items-center gap-2.5 px-4 py-2.5 text-left";
                 const error = errors.get(line.id);

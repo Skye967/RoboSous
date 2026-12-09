@@ -6,17 +6,19 @@ import { ClockIcon, InfoIcon, PlusIcon } from "lucide-react";
 import { cn } from "cn";
 import {
   Stepper,
-  card,
+  bandHead,
   caption,
+  card,
   chip,
   editedChip,
   errorText,
-  formatDay,
   items,
+  longDay,
   overline,
   pill,
   pillRow,
   resetButton,
+  shownQuantity,
   smallCaption,
   stickyFooter,
   withError,
@@ -24,7 +26,6 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { type GuideItem, PAR_LIMIT, unitWord } from "@/lib/order";
 import type { orderLines } from "../count/count";
-import { shownQuantity } from "../count/review/quantity";
 import { SAVE_FAILED } from "../count/review/sheet";
 import { changeVendor, saveAmount } from "./actions";
 import { AddItem } from "./add-item";
@@ -148,8 +149,7 @@ export function OrderList({
     <div className="flex flex-1 flex-col gap-3">
       <header className="flex flex-col gap-1">
         <p className={cn(overline, "text-primary-text")}>
-          Step 3 of 3 ·{" "}
-          {formatDay(date, { weekday: "long", month: "short", day: "numeric" })}
+          Step 3 of 3 · {longDay(date)}
         </p>
         <h1 className="font-heading text-3xl font-semibold tracking-tight">
           Order list
@@ -181,7 +181,7 @@ export function OrderList({
       >
         {bands.map((band) => (
           <div key={band.vendorName} role="group" aria-label={band.vendorName}>
-            <div className="flex items-center justify-between gap-3 bg-muted px-4 py-2.5">
+            <div className={bandHead}>
               <h2 className={cn(overline, "text-foreground")}>
                 {band.vendorName}
               </h2>
@@ -380,7 +380,9 @@ export function OrderList({
 }
 
 // What a line's amount comes from: its par and count, or why the app has no
-// amount; and the vendor the chef moved it from.
+// amount; and the vendor the chef moved it from. The past day's OrderCaption
+// (app/order/history/[date]/page.tsx) words a line the same way; change them
+// together.
 function Caption({ line, amount }: { line: Line; amount: number | null }) {
   const moved = line.vendorNameChef ? ` · moved from ${line.vendorName}` : "";
   if (line.count === null) {

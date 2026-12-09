@@ -51,15 +51,16 @@ export const choice = cn(
   tapTarget,
   "flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-[1.5px] bg-card text-[15px] font-semibold has-checked:border-2 has-checked:border-primary has-checked:bg-primary-tint has-checked:text-primary-text-strong has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
 );
-// A pill sized to its label, so a row of them wraps (`pillRow`; History's
-// vendors scroll in one row instead): a radio, as the order
+// A pill sized to its label, so a row of them wraps (`pillRow`; the vendors
+// of History and the past day scroll in one row instead): a radio, as the order
 // guide's vendors and units and Import's columns; a button, as Dishes'
 // recipes to add and CountForm's and QuantityControl's partials
 // (app/order/count/review/quantity.tsx); or a link, as RestaurantLinks
-// (app/(tabs)/restaurant/restaurant-links.tsx) and History's vendors
-// (app/order/history/page.tsx). A button or link takes focus itself, so it
-// needs its own ring; a radio's shows through `choice`'s has-focus-visible:.
-// RestaurantLinks, History's vendors and both partials mark the chosen one
+// (app/(tabs)/restaurant/restaurant-links.tsx) and VendorPills, the vendors
+// of History and the past day (app/order/history/links.tsx). A button or link
+// takes focus itself, so it needs its own ring; a radio's shows through
+// `choice`'s has-focus-visible:. RestaurantLinks, VendorPills and both
+// partials mark the chosen one
 // with a copy of `choice`'s has-checked: classes, on aria-current and
 // aria-pressed; change them together.
 export const pill = cn(
@@ -70,6 +71,11 @@ export const pill = cn(
 // between pills and the 12px between lines put any two 56px or more center
 // to center, so their tapTarget overlays don't overlap.
 export const pillRow = "flex flex-wrap gap-x-1.5 gap-y-3";
+// A band's head in a list card, its name on the left and how many items it
+// holds on the right, as the order list's vendors, Review inventory's sheet
+// headings, the order guide's vendors and the past day's.
+export const bandHead =
+  "flex items-center justify-between gap-3 bg-muted px-4 py-2.5";
 // A failed save's message, read out when it appears through role="alert".
 export const errorText = cn(caption, "text-primary-text-strong");
 // A text field, as Prep's note and Restaurant's text fields.
@@ -133,6 +139,13 @@ export function quarters(n: number) {
   const whole = Math.floor(q / 4);
   const part = FRACTIONS[q % 4];
   return whole === 0 && part ? part : `${whole}${part}`;
+}
+
+// A count as written: to the quarter as cooks write it ("1½"), or, read off
+// the sheet as something else, as it was read, never rounded to a number the
+// chef didn't write.
+export function shownQuantity(n: number) {
+  return Number.isInteger(n * 4) ? quarters(n) : String(n);
 }
 
 // The container's name for an amount of it, as shown to the nearest quarter:
@@ -209,6 +222,13 @@ export function formatDay(date: string, options: Intl.DateTimeFormatOptions) {
     ...options,
   });
 }
+
+// "Tue, Nov 17".
+export const shortDay = (date: string) =>
+  formatDay(date, { weekday: "short", month: "short", day: "numeric" });
+// "Tuesday, Nov 17".
+export const longDay = (date: string) =>
+  formatDay(date, { weekday: "long", month: "short", day: "numeric" });
 
 // "1 item" or "12 items".
 export const items = (n: number) => (n === 1 ? "1 item" : `${n} items`);
