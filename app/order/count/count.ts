@@ -1,7 +1,7 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { del } from "@vercel/blob";
-import { and, asc, desc, eq, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { type Transaction, db } from "@/db";
 import {
   countLine,
@@ -196,6 +196,27 @@ export async function lastSavedDate(restaurantId: number, date: string) {
   return count?.date;
 }
 
+// The business date of the restaurant's first submitted count after date and
+// before today, or undefined when there is none.
+export async function nextSavedDate(
+  restaurantId: number,
+  date: string,
+  today: string,
+) {
+  const [count] = await db
+    .select({ date: inventoryCount.businessDate })
+    .from(inventoryCount)
+    .where(
+      and(
+        submittedBefore(restaurantId, today),
+        gt(inventoryCount.businessDate, date),
+      ),
+    )
+    .orderBy(asc(inventoryCount.businessDate))
+    .limit(1);
+  return count?.date;
+}
+
 // The lines of the restaurant's count for the business date, in position
 // order (countLine in db/schema.ts); none before the sheet is read or an item
 // added.
@@ -224,6 +245,11 @@ export async function dayLines(restaurantId: number, date: string) {
     )
     .orderBy(asc(countLine.position));
 }
+
+// The vendor an order line is listed under: the chef's vendor for the day
+// when set, else the guide's. Its JS twin is vendorBands' band key in
+// lib/order.ts; change them together.
+export const listVendor = sql`coalesce(${orderLine.vendorNameChef}, ${orderLine.vendorName})`;
 
 // The order lines of the restaurant's count for the business date, grouped
 // by vendor as the order list shows them: the chef's vendor for the day when
@@ -255,10 +281,7 @@ export async function orderLines(restaurantId: number, date: string) {
         eq(inventoryCount.businessDate, date),
       ),
     )
-    .orderBy(
-      sql`lower(coalesce(${orderLine.vendorNameChef}, ${orderLine.vendorName}))`,
-      sql`lower(${orderLine.name})`,
-    );
+    .orderBy(sql`lower(${listVendor})`, sql`lower(${orderLine.name})`);
 }
 
 // Whether the restaurant's count for the business date has any lines.

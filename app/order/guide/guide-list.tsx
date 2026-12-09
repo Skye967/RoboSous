@@ -4,7 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronRightIcon, SearchIcon } from "lucide-react";
 import { cn } from "cn";
-import { caption, card, overline, textInput } from "@/app/(tabs)/shared";
+import {
+  bandHead,
+  caption,
+  card,
+  items as itemCount,
+  overline,
+  textInput,
+} from "@/app/(tabs)/shared";
 import type { GuideItem } from "@/lib/order";
 
 // Items grouped by vendor, those whose name has query in it, ignoring case.
@@ -45,10 +52,10 @@ export function GuideList({ items }: { items: GuideItem[] }) {
         >
           {[...groups].map(([vendor, rows]) => (
             <div key={vendor} role="group" aria-label={vendor}>
-              <div className="flex items-center justify-between gap-3 bg-muted px-4 py-2.5">
+              <div className={bandHead}>
                 <p className={cn(overline, "text-foreground")}>{vendor}</p>
                 <p className={cn(caption, "text-sm")}>
-                  {rows.length} {rows.length === 1 ? "item" : "items"}
+                  {itemCount(rows.length)}
                 </p>
               </div>
               {rows.map((item) => (

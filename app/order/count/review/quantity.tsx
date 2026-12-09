@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { Stepper, caption, pill, quarters } from "@/app/(tabs)/shared";
+import { Stepper, caption, pill, shownQuantity } from "@/app/(tabs)/shared";
 import { PAR_LIMIT, round6, unitWord } from "@/lib/order";
 
 const PARTS = [
@@ -9,13 +9,6 @@ const PARTS = [
   [0.5, "½"],
   [0.75, "¾"],
 ] as const;
-
-// A count as written: to the quarter as cooks write it ("1½"), or, read off
-// the sheet as something else, as it was read, never rounded to a number the
-// chef didn't write.
-export function shownQuantity(n: number) {
-  return Number.isInteger(n * 4) ? quarters(n) : String(n);
-}
 
 // A count's − and + steppers, a whole unit at a time, and its ¼ ½ ¾
 // partials, which set the part of a unit, or clear it when tapped again. A

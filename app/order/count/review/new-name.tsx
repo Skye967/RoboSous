@@ -1,7 +1,7 @@
 "use client";
 
 import { type TransitionStartFunction, useState, useTransition } from "react";
-import { errorText, resetButton } from "@/app/(tabs)/shared";
+import { errorText, resetButton, shownQuantity } from "@/app/(tabs)/shared";
 import { Button } from "@/components/ui/button";
 import { unitWord } from "@/lib/order";
 import {
@@ -12,7 +12,6 @@ import {
   initialFields,
 } from "../../guide/item-fields";
 import { addToGuide, removeLine } from "../actions";
-import { shownQuantity } from "./quantity";
 import type { Line } from "./review";
 import { ReviewSheet, SAVE_FAILED, SheetHeading } from "./sheet";
 

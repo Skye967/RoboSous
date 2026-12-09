@@ -14,7 +14,8 @@ each have a folder and a layout that renders `TabBar` from
 
 The order tool lives in `app/order`: Today (`/order`), Count (`/order/count`), Order
 (`/order/list`) and Guide (`/order/guide`), with History (`/order/history`) opened
-from Today's Past days card. Today follows the business day: its
+from Today's Past days card, and each saved day's past day (`/order/history/[date]`)
+from History. Today follows the business day: its
 checklist shows where tonight's count and order list are, with Edit back to the
 count's review once the count is submitted, and its main button leads to Count before
 then and to the order list after. It also shows the order guide's size and the last
@@ -105,7 +106,8 @@ Review inventory (`/order/count/review`).
 
 Review inventory (`app/order/count/review`) lists the lines through `dayLines` in
 `count.ts`, in a band per heading in the order each first appears, and the lines the
-chef added with no heading in an Added by you band after them. Its Server Actions are
+chef added with no heading in an Added by you band after them (`sheetBands` in
+`lib/order.ts`). Its Server Actions are
 in `app/order/count/actions.ts` and run through `onCount` in `count.ts`, which locks
 the day's count; `onDraft` also refuses once it's submitted, and `onReview`, for the
 counts and Add item, doesn't. Tapping a line opens its steppers and ¼ ½ ¾ partials,
@@ -145,10 +147,28 @@ calendar month, newest first. `period` in `lib/history.ts` gives the period's
 bounds and the periods either side; the page shows its days from the period's
 end, or today, back to its start or the first saved day (with no saved day,
 today alone, and only in today's period), and ‹ stops at the period holding the first saved day. A saved
-day is one with a submitted count; its totals count the rows of its `vendorBands`, as
-Today's Past days card does. A day from the first saved day on with no submitted
-count is shown closed, and today in progress. `?vendor=` names one of the guide's vendors, in any case, and keeps only the
-saved days that order from it; a name not in the guide is ignored.
+day is one with a submitted count; its totals are the rows `dayOrder` in
+`lib/order.ts` counts, as Today's Past days card's are. A day from the first saved day on with no submitted
+count is shown closed, and today in progress. `?vendor=` names one of the guide's
+vendors (`guideVendors` in `lib/order.ts`), in any case, and keeps only the saved days that order from
+it; a name not in the guide is ignored. A saved day's row opens its past day, keeping
+`?by=` and `?vendor=`. The ‹ › links, the vendor pills, the history links and the
+day's order summary History and the past day share are in
+`app/order/history/links.tsx`.
+
+The past day (`app/order/history/[date]`) is a saved day, read-only; a date that
+isn't one, including today, is not found. ‹ › step to the saved days either side
+(`lastSavedDate`, `nextSavedDate`), so they skip closed days, and its back link
+returns to History's period holding the day (`?at=`), in its week or month view
+(`?by=`) and keeping `?vendor=`. Its order list, open, shows the rows
+History counts for the day (`dayOrder`), and `?vendor=` keeps one vendor's, saying
+when it was last ordered from if the day has none, found by running `dayOrder` over
+the vendor's lines of the days before. Its inventory, collapsed, is banded as Review
+inventory's (`sheetBands`), each line with its change from its line in the previous
+saved day's count (`lastCounts`): the one of the same guide item, or else the one of
+the same name ignoring case, unless the two are linked to different items; a count in
+another unit is shown as it was. The inventory's comparison and Last ordered stream
+in their own Suspense, after the order list.
 
 The prep tool's Restaurant tab lives in `app/(tabs)/restaurant`, under the prep tab
 bar, which lights Restaurant on all of its sections. Its layout puts the sections,
@@ -355,7 +375,11 @@ Rules both tools follow:
   recalculates the saved lines after the count is edited. The seed and
   `writeGuideItem`, for `saveGuideItem`, `importGuide` and `addToGuide`, use
   `orderAmount`, and Review inventory's `submitCount` calls `buildOrderList`; the
-  order list page and order Today call `recalcOrderList` and `vendorBands`. Merging the sheet's lines
+  order list page calls `recalcOrderList` and `vendorBands`, and order Today, History
+  and the past day count a day's order with `dayOrder`, which runs them; Review
+  inventory and the past day band a count with `sheetBands`; the past day pairs it
+  with the previous count through `lastCounts`; and order Today, History, the past
+  day, Review inventory and Guide list the guide's vendors with `guideVendors`. Merging the sheet's lines
   and the imported guide is `lib/order-merge.ts`: `mergePages` turns the sheet's pages
   into one line per item, `matchCountRows` pairs them with guide items by name,
   `mergeIntoCount` sums them into the lines a count already has, and `mergeOrderGuide`

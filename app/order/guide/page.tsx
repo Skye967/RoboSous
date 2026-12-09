@@ -8,12 +8,14 @@ import {
   Placeholder,
   bone,
   caption,
+  items,
   outlineButton,
   overline,
   tapTarget,
 } from "@/app/(tabs)/shared";
 import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/db";
+import { guideVendors } from "@/lib/order";
 import { demoRestaurant } from "@/lib/tonight";
 import { guideItems } from "./guide";
 import { GuideList } from "./guide-list";
@@ -57,14 +59,13 @@ async function Guide() {
   const place = await demoRestaurant();
   if (!place) return <NoRestaurant to="see its order guide" />;
 
-  const items = await guideItems(db, place.id);
-  const vendors = new Set(items.map((item) => item.vendorName)).size;
+  const guide = await guideItems(db, place.id);
+  const vendors = guideVendors(guide).length;
 
   return (
     <>
       <p className={cn(caption, "-mt-2")}>
-        {items.length} {items.length === 1 ? "item" : "items"} · {vendors}{" "}
-        {vendors === 1 ? "vendor" : "vendors"}
+        {items(guide.length)} · {vendors} {vendors === 1 ? "vendor" : "vendors"}
       </p>
       <div className="flex gap-2">
         <Link
@@ -86,7 +87,7 @@ async function Guide() {
           Add item
         </Link>
       </div>
-      <GuideList items={items} />
+      <GuideList items={guide} />
     </>
   );
 }

@@ -8,7 +8,7 @@ import {
   Placeholder,
   caption,
   card,
-  formatDay,
+  longDay,
   overline,
   stickyFooter,
 } from "@/app/(tabs)/shared";
@@ -84,9 +84,7 @@ function Empty({ date }: { date: string }) {
   return (
     <div className="flex flex-1 flex-col gap-3">
       <header className="flex flex-col gap-1">
-        <p className={cn(overline, "text-primary-text")}>
-          {formatDay(date, { weekday: "long", month: "short", day: "numeric" })}
-        </p>
+        <p className={cn(overline, "text-primary-text")}>{longDay(date)}</p>
         <h1 className="font-heading text-3xl font-semibold tracking-tight">
           Order list
         </h1>
