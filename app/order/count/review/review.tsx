@@ -22,6 +22,7 @@ import {
   pill,
   shownQuantity,
   stickyFooter,
+  tapTarget,
   withError,
 } from "@/app/(tabs)/shared";
 import { Button } from "@/components/ui/button";
@@ -363,7 +364,10 @@ export function Review({
                         />
                         <Button
                           size="cta"
-                          className="h-12 bg-sage-text text-base hover:bg-sage-text"
+                          className={cn(
+                            tapTarget,
+                            "h-12 bg-sage-text text-base hover:bg-sage-text",
+                          )}
                           onClick={(event) => {
                             // Done goes as the editor closes, so focus
                             // goes back to the line's row.
@@ -392,7 +396,7 @@ export function Review({
         {!toList && (
           <button
             type="button"
-            className="flex min-h-13 items-center gap-2 border-t px-4 text-left text-[15px] font-semibold text-primary-text outline-none first:border-t-0 focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="flex min-h-14 items-center gap-2 border-t px-4 text-left text-[15px] font-semibold text-primary-text outline-none first:border-t-0 focus-visible:ring-3 focus-visible:ring-ring/50"
             onClick={() => openPicker({ kind: "add" })}
           >
             <PlusIcon

@@ -56,11 +56,14 @@ export function Reading({
           className="absolute inset-x-0 -top-14 h-14 border-b-2 border-primary bg-linear-to-b from-transparent via-primary/15 to-transparent motion-safe:animate-sweep"
         />
       </Paper>
-      <ReadingProgress
-        status={pages === 1 ? "Reading your page" : `Reading ${pages} pages`}
-      >
-        Usually takes about 20 seconds.
-      </ReadingProgress>
+      {/* Sticky, as the photo can fill a short phone's screen. */}
+      <div className={stickyFooter}>
+        <ReadingProgress
+          status={pages === 1 ? "Reading your page" : `Reading ${pages} pages`}
+        >
+          Usually takes about 20 seconds.
+        </ReadingProgress>
+      </div>
     </div>
   );
 }

@@ -12,6 +12,7 @@ import {
   overline,
   resetButton,
   shortDay,
+  tapTarget,
 } from "@/app/(tabs)/shared";
 import { db } from "@/db";
 import { countLine, inventoryCount, orderLine } from "@/db/schema";
@@ -206,7 +207,10 @@ async function Loaded({
             key={b}
             href={historyHref(b, undefined, vendor)}
             aria-current={b === by ? "page" : undefined}
-            className="flex min-h-11 flex-1 items-center justify-center rounded-[10px] text-[15px] font-semibold text-muted-foreground capitalize outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-sm"
+            className={cn(
+              tapTarget,
+              "flex min-h-11 flex-1 items-center justify-center rounded-[10px] text-[15px] font-semibold text-muted-foreground capitalize outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-sm",
+            )}
           >
             {b}
           </Link>

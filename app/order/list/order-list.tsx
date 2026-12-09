@@ -254,7 +254,9 @@ export function OrderList({
                         </span>
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+                    {/* gap-y-3 here, and the vendors' pt-1.5 with the row's
+                        gap-1.5, keep tapTarget overlays from overlapping. */}
+                    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3">
                       {/* Any chef amount where the app has one, so a chef's 0
                           equal to the app's can be cleared too. */}
                       {chef !== null && app !== null && (
@@ -297,7 +299,7 @@ export function OrderList({
                       <div
                         role="group"
                         aria-label="Vendor for tonight"
-                        className={cn(pillRow, "pt-1")}
+                        className={cn(pillRow, "pt-1.5")}
                       >
                         {others.map((v) => (
                           <button
@@ -329,7 +331,7 @@ export function OrderList({
             )}
             <button
               type="button"
-              className="flex min-h-13 w-full items-center gap-2 border-t px-4 text-left text-[15px] font-semibold text-primary-text outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="flex min-h-14 w-full items-center gap-2 border-t px-4 text-left text-[15px] font-semibold text-primary-text outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               onClick={() => {
                 setAdding(band.vendorName);
                 setAddOpen(true);
