@@ -74,8 +74,8 @@ export async function demoRestaurant() {
   return place ?? null;
 }
 
-// Whether the restaurant's prep list for tonight is built, for the order
-// tool's switcher. Tonight is prep's calendar date (tonightsDate), not the
+// Whether the restaurant's prep list for tonight is built, for the tool
+// switcher. Tonight is prep's calendar date (tonightsDate), not the
 // order tool's 4am business date, so after midnight the two tools' statuses
 // are for different days, each the day its own Today shows.
 export async function prepListBuilt(restaurantId: number) {

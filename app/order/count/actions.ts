@@ -756,5 +756,9 @@ export async function submitCount(input: z.input<typeof read>) {
       .where(eq(inventoryCount.id, count.id));
     return null;
   });
-  return result === PROBLEM.submitted ? null : result;
+  if (result && result !== PROBLEM.submitted) return result;
+  // onCount covers the order screens; prep Today's switcher shows the
+  // submitted count too.
+  revalidatePath("/");
+  return null;
 }

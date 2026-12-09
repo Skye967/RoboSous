@@ -19,26 +19,44 @@ import {
 } from "@/components/ui/sheet";
 import { bone, caption, overline, tapTarget } from "@/app/(tabs)/shared";
 
-const row =
-  "flex min-h-[76px] items-center gap-3.5 rounded-2xl px-3.5 py-3 text-foreground";
-const tile = "flex size-12 shrink-0 items-center justify-center rounded-[13px]";
-const name = "block text-lg leading-6 font-bold";
-const rowCaption = cn(caption, "block");
+const TOOLS = {
+  prep: {
+    href: "/",
+    name: "Prep",
+    detail: "Forecast and prep list",
+    icon: SquareCheckBigIcon,
+  },
+  order: {
+    href: "/order",
+    name: "Order",
+    detail: "Inventory count to order list",
+    icon: ShoppingCartIcon,
+  },
+} as const;
+type Tool = keyof typeof TOOLS;
 
 // Each tool's status for today, under its name on the sheet: whether prep's
 // prep list is built, and whether tonight's count is submitted. Null when
 // there is no restaurant or they couldn't be read, which shows no statuses.
 export type Status = { prepBuilt: boolean; submitted: boolean } | null;
 
-// The top of order Today: names the tool and opens the sheet of RoboSous
+// The top of each tool's Today: names the tool and opens the sheet of RoboSous
 // tools. status is read while the switcher already shows, so the sheet can
 // open before it arrives; each row's status line shows a bar until then.
-export function ToolSwitcher({ status }: { status: Promise<Status> }) {
+export function ToolSwitcher({
+  tool,
+  status,
+}: {
+  tool: Tool;
+  status: Promise<Status>;
+}) {
+  const { name, icon: Icon } = TOOLS[tool];
+
   // With cacheComponents, Today stays mounted but hidden after the chef leaves
   // it, keeping this state. The cleanup runs as it hides, so going back (or
   // Back) never finds the sheet open. onNavigate closes it on the tap, so it
   // slides away while the next screen loads rather than vanishing when it
-  // shows; the Order link stays on Today, where the cleanup doesn't run.
+  // shows; the current tool's link stays on Today, where the cleanup doesn't run.
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   useLayoutEffect(() => () => setOpen(false), []);
@@ -46,18 +64,18 @@ export function ToolSwitcher({ status }: { status: Promise<Status> }) {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
-        aria-label="RoboSous Order. Switch tool"
+        aria-label={`RoboSous ${name}. Switch tool`}
         className={cn(
           tapTarget,
           "-mt-3 -ml-1.5 flex min-h-12 items-center gap-2.5 self-start rounded-[14px] py-1.5 pr-3.5 pl-1.5 hover:bg-muted",
         )}
       >
         <span className="flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-foreground">
-          <ShoppingCartIcon className="size-[18px]" strokeWidth={2.2} />
+          <Icon className="size-[18px]" strokeWidth={2.2} />
         </span>
         <span className="text-[17px] font-bold tracking-tight">
           <span className="font-medium text-muted-foreground">RoboSous</span>{" "}
-          Order
+          {name}
         </span>
         <ChevronDownIcon
           className="size-[18px] text-muted-foreground"
@@ -92,45 +110,64 @@ export function ToolSwitcher({ status }: { status: Promise<Status> }) {
           </SheetClose>
         </div>
 
-        <Link href="/" onNavigate={close} className={cn(row, "border")}>
-          <span className={cn(tile, "bg-muted")}>
-            <SquareCheckBigIcon className="size-6" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className={name}>Prep</span>
-            <span className={rowCaption}>Forecast and prep list</span>
-            <Suspense fallback={<span className={statusBar} />}>
-              <PrepStatus status={status} />
-            </Suspense>
-          </span>
-          <ChevronRightIcon className="size-[18px] text-muted-foreground" />
-        </Link>
-
-        <Link
-          href="/order"
-          onNavigate={close}
-          aria-current="page"
-          className={cn(
-            row,
-            "border-[1.5px] border-primary bg-primary-tint/45",
-          )}
-        >
-          <span className={cn(tile, "bg-primary text-primary-foreground")}>
-            <ShoppingCartIcon className="size-6" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className={name}>Order</span>
-            <span className={rowCaption}>Inventory count to order list</span>
-            <Suspense fallback={<span className={statusBar} />}>
-              <OrderStatus status={status} />
-            </Suspense>
-          </span>
-          <span className="text-sm font-semibold text-primary-text">
-            You&apos;re here
-          </span>
-        </Link>
+        <ToolRow tool="prep" current={tool === "prep"} onNavigate={close}>
+          <PrepStatus status={status} />
+        </ToolRow>
+        <ToolRow tool="order" current={tool === "order"} onNavigate={close}>
+          <OrderStatus status={status} />
+        </ToolRow>
       </SheetContent>
     </Sheet>
+  );
+}
+
+// A tool's link on the sheet, with its status as children; current marks the
+// tool this Today belongs to.
+function ToolRow({
+  tool,
+  current,
+  onNavigate,
+  children,
+}: {
+  tool: Tool;
+  current: boolean;
+  onNavigate: () => void;
+  children: React.ReactNode;
+}) {
+  const { href, name, detail, icon: Icon } = TOOLS[tool];
+  return (
+    <Link
+      href={href}
+      onNavigate={onNavigate}
+      aria-current={current ? "page" : undefined}
+      className={cn(
+        "flex min-h-[76px] items-center gap-3.5 rounded-2xl px-3.5 py-3 text-foreground",
+        current ? "border-[1.5px] border-primary bg-primary-tint/45" : "border",
+      )}
+    >
+      <span
+        className={cn(
+          "flex size-12 shrink-0 items-center justify-center rounded-[13px]",
+          current ? "bg-primary text-primary-foreground" : "bg-muted",
+        )}
+      >
+        <Icon className="size-6" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-lg leading-6 font-bold">{name}</span>
+        <span className={cn(caption, "block")}>{detail}</span>
+        <Suspense fallback={<span className={statusBar} />}>
+          {children}
+        </Suspense>
+      </span>
+      {current ? (
+        <span className="text-sm font-semibold text-primary-text">
+          You&apos;re here
+        </span>
+      ) : (
+        <ChevronRightIcon className="size-[18px] text-muted-foreground" />
+      )}
+    </Link>
   );
 }
 
