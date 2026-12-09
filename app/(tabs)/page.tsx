@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { cn } from "cn";
+import { switcherStatus } from "@/app/order/today";
+import { ToolSwitcher } from "@/components/tool-switcher";
 import { buttonVariants } from "@/components/ui/button";
 import type { Line } from "@/lib/covers";
 import {
@@ -33,9 +35,12 @@ export default function Today() {
   return (
     <div className="flex flex-1 flex-col gap-3.5">
       <header className="flex flex-col gap-1">
-        <Suspense fallback={<div className={dateBar} />}>
-          <TonightsDate />
-        </Suspense>
+        <ToolSwitcher tool="prep" status={switcherStatus()} />
+        <div className="pt-2.5">
+          <Suspense fallback={<div className={dateBar} />}>
+            <TonightsDate />
+          </Suspense>
+        </div>
         <h1 className="font-heading text-3xl font-semibold tracking-tight">
           Good morning, Chef
         </h1>

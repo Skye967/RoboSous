@@ -1,5 +1,4 @@
-import { Suspense, cache } from "react";
-import { io } from "next/cache";
+import { Suspense } from "react";
 import Link from "next/link";
 import { LockIcon } from "lucide-react";
 import { cn } from "cn";
@@ -22,59 +21,24 @@ import {
   tapTarget,
 } from "@/app/(tabs)/shared";
 import { buttonVariants } from "@/components/ui/button";
+import { ToolSwitcher } from "@/components/tool-switcher";
 import { db } from "@/db";
-import { businessDate } from "@/lib/business-date";
 import { addDays } from "@/lib/history";
 import { dayOrder, guideVendors } from "@/lib/order";
-import { TIME_ZONE } from "@/lib/time-zone";
-import { demoRestaurant, prepListBuilt } from "@/lib/tonight";
-import { dayCount, dayLines, lastSavedDate, orderLines } from "./count/count";
+import { dayLines, lastSavedDate, orderLines } from "./count/count";
 import { guideItems } from "./guide/guide";
-import { type Status, ToolSwitcher } from "./tool-switcher";
-
-// Today's business date, read once per request so the header, the switcher
-// and the cards agree across 4am. io() keeps the clock read out of the
-// build's prerender.
-const businessToday = cache(async () => {
-  await io();
-  return businessDate(new Date(), TIME_ZONE);
-});
-
-// The restaurant, and its count for the date, read once per request for the
-// switcher and the cards.
-const restaurant = cache(async () => {
-  await io();
-  return demoRestaurant();
-});
-const todaysCount = cache(async (restaurantId: number, date: string) => {
-  const [count] = await dayCount(db, restaurantId, date);
-  return count;
-});
-
-// The switcher's statuses, passed to it unawaited so it shows at once. If
-// prep's status can't be read, the status lines are left out and the error
-// logged, not shown. The date, the restaurant and today's count are the
-// cards' reads too, so if one of those fails the page shows its error screen
-// anyway.
-async function switcherStatus(): Promise<Status> {
-  const [date, place] = await Promise.all([businessToday(), restaurant()]);
-  if (!place) return null;
-  return Promise.all([prepListBuilt(place.id), todaysCount(place.id, date)])
-    .then(([prepBuilt, count]) => ({
-      prepBuilt,
-      submitted: count?.status === "submitted",
-    }))
-    .catch((error) => {
-      console.error("Reading the switcher's statuses failed:", error);
-      return null;
-    });
-}
+import {
+  businessToday,
+  restaurant,
+  switcherStatus,
+  todaysCount,
+} from "./today";
 
 export default function Today() {
   return (
     <div className="flex flex-1 flex-col gap-3.5">
       <header className="flex flex-col gap-1">
-        <ToolSwitcher status={switcherStatus()} />
+        <ToolSwitcher tool="order" status={switcherStatus()} />
         <div className="pt-2.5">
           <Suspense fallback={<span className={dateBar} />}>
             <TodaysDate />
