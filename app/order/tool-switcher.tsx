@@ -172,7 +172,7 @@ function StatusLine({
   return (
     <span
       className={cn(
-        "mt-1.5 flex items-center gap-1.5 text-sm font-semibold before:size-2 before:rounded-full",
+        "mt-1.5 flex items-center gap-1.5 text-sm font-semibold before:size-2 before:shrink-0 before:rounded-full",
         className,
       )}
     >

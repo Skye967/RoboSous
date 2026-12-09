@@ -26,6 +26,7 @@ import {
   section,
   smallCaption,
   stickyFooter,
+  tapTarget,
 } from "@/app/(tabs)/shared";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -515,7 +516,10 @@ export function TakeInventory({
             </SheetTitle>
             <SheetClose
               aria-label="Close"
-              className="-my-2 -mr-2 flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+              className={cn(
+                tapTarget,
+                "-my-2 -mr-2 flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted",
+              )}
             >
               <XIcon className="size-5" strokeWidth={2.5} />
             </SheetClose>

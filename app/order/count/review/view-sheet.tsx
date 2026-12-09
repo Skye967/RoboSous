@@ -42,7 +42,7 @@ export function ViewSheet({
         // corners, which outrank plain utilities. Its controls draw the
         // usual 50% focus ring in the light color, as --ring (globals.css)
         // assumes light surfaces.
-        className="top-0 h-dvh! gap-0 rounded-none! bg-foreground pt-[env(safe-area-inset-top)] pb-[max(1.75rem,env(safe-area-inset-bottom))] text-background"
+        className="top-0 h-dvh! gap-0 rounded-none! bg-foreground pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[max(1.75rem,env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] text-background"
       >
         <div className="flex items-center justify-between gap-3 py-2 pr-3 pl-5">
           <SheetTitle className="text-[17px] font-semibold text-background">
@@ -50,7 +50,10 @@ export function ViewSheet({
           </SheetTitle>
           <SheetClose
             aria-label="Close"
-            className="flex size-12 items-center justify-center rounded-full bg-background/15 outline-none focus-visible:ring-3 focus-visible:ring-background/50"
+            className={cn(
+              tapTarget,
+              "flex size-12 items-center justify-center rounded-full bg-background/15 outline-none focus-visible:ring-3 focus-visible:ring-background/50",
+            )}
           >
             <XIcon
               aria-hidden="true"

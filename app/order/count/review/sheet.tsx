@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { XIcon } from "lucide-react";
 import { cn } from "cn";
-import { overline } from "@/app/(tabs)/shared";
+import { overline, tapTarget } from "@/app/(tabs)/shared";
 import {
   Sheet,
   SheetClose,
@@ -67,7 +67,10 @@ export function SheetHeading({
       </div>
       <SheetClose
         aria-label="Close"
-        className="-mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+        className={cn(
+          tapTarget,
+          "-mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted",
+        )}
       >
         <XIcon className="size-5" strokeWidth={2.5} />
       </SheetClose>

@@ -88,7 +88,8 @@ export const resetButton = cn(
   tapTarget,
   "min-h-11 rounded-md text-[15px] font-semibold text-primary-text outline-none hover:text-primary-text-strong focus-visible:ring-3 focus-visible:ring-ring/50",
 );
-// The bar under Count's and Prep's lists holding the screen's main button. It
+// The bar at the bottom of a screen holding its main button, or Reading your
+// sheet's progress (app/order/count/read-sheet.tsx). It
 // sticks just above the tab bar: the bottom offset is TabBar's height
 // (components/tab-bar.tsx: pt-2, min-h-14 links, its pb), and -mb-4 cancels
 // the tabs layout's pb-4 so it rests in the same place at the end of the list.
