@@ -4,22 +4,19 @@ Guidance for Claude Code working in this repo.
 
 ## What this is
 
-RoboSous, a phone-first prep-forecasting app for restaurant kitchens. Each morning it
-tells the sous chef how many covers to expect tonight and what to prep, from
-reservations, past sales, weather and what's already on hand. The MVP is a demo a
-working chef would recognise as real. A second tool, RoboSous Order at `/order`, turns
-the nightly inventory count into an order list. How the pieces fit is in
-[ARCHITECTURE.md](ARCHITECTURE.md).
+RoboSous, a phone-first app for restaurant kitchens, with a prep tool at `/` and an
+order tool at `/order`. The MVP is a demo a working chef would recognise as real.
+[README.md](README.md) has the overview, setup and commands;
+[ARCHITECTURE.md](ARCHITECTURE.md) has how it works and the invariants to keep. Read the
+part you're changing first.
 
 Planning and process live **outside** the repo, in the parent directory:
 
-| File                | What                                                        |
-| ------------------- | ----------------------------------------------------------- |
-| `../DEVOPS.md`      | The work process, end to end. **Follow it for every task.** |
-| `../TASKS.md`       | Build plan: task order, branch names, done-when lines       |
-| `../DECISIONS.md`   | Why the project is built this way                           |
-| `../ORDER_TASKS.md` | The order tool's build plan                                 |
-| `../ORDER_PLAN.md`  | The order tool's rules, design and data model               |
+| File              | What                                                        |
+| ----------------- | ----------------------------------------------------------- |
+| `../DEVOPS.md`    | The work process, end to end. **Follow it for every task.** |
+| `../TASKS.md`     | Build plan: task order, branch names, done-when lines       |
+| `../DECISIONS.md` | Why the project is built this way                           |
 
 Claude builds; Skye reviews. Ask before every commit and again before every push.
 
@@ -50,62 +47,41 @@ color in `app/layout.tsx`, and `app/icon.svg`. Each names the token it mirrors; 
 them with it, and re-render the icon PNGs (`public/icon-*.png`, `app/apple-icon.png`)
 with `bun run icons` when `app/icon.svg` changes.
 
-The database is Neon Postgres through Drizzle. Change the schema in `db/schema.ts`, run
-`bun run db:generate`, and commit everything it writes to `drizzle/`, `meta/` included.
-`bun run db:generate --custom` writes an empty migration for SQL Drizzle can't express.
-Use these scripts, not `bunx drizzle-kit`. `db:migrate` runs `db/migrate.ts`, because
-`drizzle-kit migrate` exits without printing why a migration failed. Both run under
-Bun, which reads `.env.local` (filled by `vercel env pull .env.local`) unless
-`NODE_ENV=test`, and a variable already set in your shell wins over it.
-
-Development, Preview and Production share one Neon database, so `bun run db:migrate`
-from any branch changes the live schema. It runs only migrations newer than the last
-one the database recorded, without comparing contents: an applied migration is final,
-so change it with a new one. Keep unmerged migrations to one branch at a time, since an
-older one is skipped without an error.
-
-The app connects through `db/index.ts` on Neon's pooled `DATABASE_URL`; the scripts
-in `db/` connect through `db/direct.ts` on the unpooled `DATABASE_URL_UNPOOLED`.
-
-`bun run db:seed` runs `db/seed.ts`, which loads the demo bistro through `seedDemo` in
-`db/demo.ts`: its recipes, dishes and components, and the `NIGHTS` nights (in
-`db/demo.ts`) before the day it runs, with their sales and, from the second night on,
-the forecast the app would have saved. It also loads the order tool's guide, `SHEET` in
-`db/demo.ts`, and the counts and order lines of the `ORDER_DAYS` business days before
-today's business date (`businessDate` in `lib/business-date.ts`). Like `db:migrate`
-it reads `.env.local`, so by default it writes to the shared live database. It skips
-the bistro if a restaurant already exists, and the order guide and history if the
-restaurant has a vendor or a submitted count; to load it into another database, set
-`DATABASE_URL_UNPOOLED` in your shell. A database seeded before the seed saved
-forecasts has none for its past nights, so Sales' accuracy chart starts from the first
-night saved through Adjust.
-
-Restaurant → Settings → Reset demo (`resetDemo` in
-`app/(tabs)/restaurant/settings/actions.ts`) empties every table and reseeds through
-`seedDemo` in one transaction, dated from the day it's pressed, then deletes the photos
-the cleared counts held from Blob. It refuses a reset within five minutes of the
-restaurant's `created_at` (every reset recreates the restaurant). It runs on the shared
-database and Blob store, so it clears local and preview data too.
-
-Count sheet photos are kept in a private Vercel Blob store through `@vercel/blob`,
-which signs in with `VERCEL_OIDC_TOKEN` and `BLOB_STORE_ID` from `.env.local`. The
-token is short-lived, so run `vercel env pull .env.local` again when Blob calls fail
-locally. The store is private, so the browser shows a photo only through
-`app/order/count/photo/route.ts`, never by its blob url; on the server,
-`app/order/count/read.ts` loads each page from Blob to read it.
-
-Count sheets, and an order guide imported as a PDF or photo, are read by the Claude
-API through `@anthropic-ai/sdk`, in `app/order/claude.ts` (called by
-`app/order/count/read.ts` and `app/order/guide/read.ts`), with `ANTHROPIC_API_KEY`
-from `.env.local` locally and the Vercel project's environment variables elsewhere. The key is server-side only: never
-a `NEXT_PUBLIC_` variable, and never imported into client code. Check model and SDK
-usage against the `claude-api` skill when changing it.
-
 shadcn/ui components live in `components/ui`, added with `bunx shadcn add <name>`.
 They're generated code in the repo, so edit them to match the design. `shadcn add`
 asks before overwriting an existing file, including one it pulls in as a dependency
 (adding `dialog` rewrites `button.tsx`); answer no, and never pass `--overwrite`,
 which replaces them without asking.
+
+## Database
+
+Neon Postgres through Drizzle. Change the schema in `db/schema.ts`, run
+`bun run db:generate`, and commit everything it writes to `drizzle/`, `meta/` included.
+`bun run db:generate --custom` writes an empty migration for SQL Drizzle can't express.
+Use the `db:` scripts, not `bunx drizzle-kit`.
+
+**Development, Preview and Production share one database and one Blob store**, so from
+any branch:
+
+- `bun run db:migrate` changes the live schema. It runs only migrations newer than the
+  last one the database recorded, without comparing contents, so an applied migration is
+  final: change it with a new one. Keep unmerged migrations to one branch at a time,
+  since an older one is skipped without an error.
+- `bun run db:seed` writes to live data, skipping the parts already there. Reset demo in
+  Restaurant's Settings clears everything, whatever you were testing included.
+
+The scripts read `.env.local`, but a variable set in your shell wins: set
+`DATABASE_URL_UNPOOLED` there to point them at another database. The app uses the pooled
+`DATABASE_URL`, through `db/index.ts`.
+
+## Photos and the Claude API
+
+- `VERCEL_OIDC_TOKEN` is short-lived. When Blob calls fail locally, refresh it as
+  [README.md](README.md#run-it-locally) sets it up.
+- The Blob store is private, so a browser can't load a photo by its blob url; show it
+  through `app/order/count/photo/route.ts`.
+- Check model and SDK usage against the `claude-api` skill when changing
+  `app/order/claude.ts`.
 
 ## The bar
 
@@ -132,7 +108,8 @@ second caller needs it. Don't add a dependency for something a few lines would d
 Keys and connection strings come from env, never the source. Real values go in
 `.env.local`, which is gitignored; `.env.example` lists every variable with
 placeholders only. Never commit a filled-in env file or print a real key into a commit,
-comment, or PR body. Preview and production read the Vercel project's environment
+comment, or PR body, never give a secret a `NEXT_PUBLIC_` name, and never import one
+into client code. Preview and production read the Vercel project's environment
 variables, not `.env.local` — a new variable has to be added there before a preview
 build can use it.
 
@@ -155,9 +132,11 @@ database reads wait for a request.
 
 ## Docs in the repo
 
-`CLAUDE.md` (how to work here) and `ARCHITECTURE.md` (how the app fits together) are
-updated in the same branch as any change that makes them wrong. A task that adds a
-folder, a table, a data flow or a command checks both before it's done.
+`README.md` (what it is and how to run it), `CLAUDE.md` (how to work here) and
+`ARCHITECTURE.md` (how the app fits together) are updated in the same branch as any
+change that makes them wrong. A task that adds a folder, a table, a data flow or a
+command checks all three before it's done. Put a fact in one of them and link to it from
+the others.
 
 ### Comments
 
