@@ -16,8 +16,9 @@ import { uniqueViolation } from "@/lib/db-errors";
 import { TIME_ZONE } from "@/lib/time-zone";
 import { demoRestaurant } from "@/lib/tonight";
 
-// What the count's and the order list's Server Actions share. Kept out of the
-// "use server" files, where an export would be a public action.
+// Server code the order tool's pages and Server Actions share, and drop,
+// which Settings' reset uses too. Kept out of the "use server" files, where
+// an export would be a public action.
 
 // final: sending the same change again can't save it.
 export type Problem = { error: string; final?: true };
@@ -173,19 +174,23 @@ export function dayCount(
     );
 }
 
+// The restaurant's submitted counts for business dates before date: its
+// saved days.
+export function submittedBefore(restaurantId: number, date: string) {
+  return and(
+    eq(inventoryCount.restaurantId, restaurantId),
+    eq(inventoryCount.status, "submitted"),
+    lt(inventoryCount.businessDate, date),
+  );
+}
+
 // The business date of the restaurant's last submitted count before date,
 // or undefined when there is none.
 export async function lastSavedDate(restaurantId: number, date: string) {
   const [count] = await db
     .select({ date: inventoryCount.businessDate })
     .from(inventoryCount)
-    .where(
-      and(
-        eq(inventoryCount.restaurantId, restaurantId),
-        eq(inventoryCount.status, "submitted"),
-        lt(inventoryCount.businessDate, date),
-      ),
-    )
+    .where(submittedBefore(restaurantId, date))
     .orderBy(desc(inventoryCount.businessDate))
     .limit(1);
   return count?.date;
