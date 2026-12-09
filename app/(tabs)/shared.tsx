@@ -51,13 +51,15 @@ export const choice = cn(
   tapTarget,
   "flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-[1.5px] bg-card text-[15px] font-semibold has-checked:border-2 has-checked:border-primary has-checked:bg-primary-tint has-checked:text-primary-text-strong has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
 );
-// A pill sized to its label, so a row of them wraps: a radio, as the order
+// A pill sized to its label, so a row of them wraps (`pillRow`; History's
+// vendors scroll in one row instead): a radio, as the order
 // guide's vendors and units and Import's columns; a button, as Dishes'
 // recipes to add and CountForm's and QuantityControl's partials
 // (app/order/count/review/quantity.tsx); or a link, as RestaurantLinks
-// (app/(tabs)/restaurant/restaurant-links.tsx). A button or link takes focus
-// itself, so it needs its own ring; a radio's shows through `choice`'s
-// has-focus-visible:. RestaurantLinks and both partials mark the chosen one
+// (app/(tabs)/restaurant/restaurant-links.tsx) and History's vendors
+// (app/order/history/page.tsx). A button or link takes focus itself, so it
+// needs its own ring; a radio's shows through `choice`'s has-focus-visible:.
+// RestaurantLinks, History's vendors and both partials mark the chosen one
 // with a copy of `choice`'s has-checked: classes, on aria-current and
 // aria-pressed; change them together.
 export const pill = cn(

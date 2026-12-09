@@ -82,7 +82,7 @@ export default function Today() {
           Good evening, Chef
         </h1>
       </header>
-      <Suspense fallback={<Placeholder cards={["h-42", "h-50", "h-30"]} />}>
+      <Suspense fallback={<Placeholder cards={["h-42", "h-50", "h-46"]} />}>
         <Loaded />
       </Suspense>
     </div>
@@ -183,7 +183,7 @@ async function Loaded() {
         </Link>
       </section>
 
-      <Suspense fallback={<Placeholder cards={["h-30"]} />}>
+      <Suspense fallback={<Placeholder cards={["h-46"]} />}>
         <PastDays restaurantId={place.id} date={date} day={day} />
       </Suspense>
 
@@ -260,6 +260,9 @@ async function PastDays({
       ) : (
         <p className={caption}>No past days yet</p>
       )}
+      <Link href="/order/history" className={cn(outlineButton, "text-lg")}>
+        Open history
+      </Link>
     </section>
   );
 }

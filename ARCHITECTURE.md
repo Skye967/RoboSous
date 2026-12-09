@@ -13,7 +13,8 @@ each have a folder and a layout that renders `TabBar` from
 `components/tab-bar.tsx`, which picks the tool's tabs by its `tool` prop.
 
 The order tool lives in `app/order`: Today (`/order`), Count (`/order/count`), Order
-(`/order/list`) and Guide (`/order/guide`). Today follows the business day: its
+(`/order/list`) and Guide (`/order/guide`), with History (`/order/history`) opened
+from Today's Past days card. Today follows the business day: its
 checklist shows where tonight's count and order list are, with Edit back to the
 count's review once the count is submitted, and its main button leads to Count before
 then and to the order list after. It also shows the order guide's size and the last
@@ -137,6 +138,17 @@ vendor; `addItem` adds a guide item that isn't counted or listed, and `addOneOff
 item not in the guide under the vendor it is added from, each with the chef's amount.
 Add item also offers lines at par, and picking one sets its chef amount
 (`saveAmount`). None of them change the order guide.
+
+History (`app/order/history`) lists the days of a week (the 7-day block, counted
+back from today, that holds `?at=`, today's by default) or, with `?by=month`, a
+calendar month, newest first. `period` in `lib/history.ts` gives the period's
+bounds and the periods either side; the page shows its days from the period's
+end, or today, back to its start or the first saved day (with no saved day,
+today alone, and only in today's period), and ‹ stops at the period holding the first saved day. A saved
+day is one with a submitted count; its totals count the rows of its `vendorBands`, as
+Today's Past days card does. A day from the first saved day on with no submitted
+count is shown closed, and today in progress. `?vendor=` names one of the guide's vendors, in any case, and keeps only the
+saved days that order from it; a name not in the guide is ignored.
 
 The prep tool's Restaurant tab lives in `app/(tabs)/restaurant`, under the prep tab
 bar, which lights Restaurant on all of its sections. Its layout puts the sections,
@@ -297,7 +309,8 @@ the seed uses it. The covers forecast and the prep calculation are plain functio
 import in `lib/guide-import.ts`, both reading CSV through `lib/csv.ts`, the
 forecast accuracy in `lib/accuracy.ts`, the order tool's business date and
 lock in `lib/business-date.ts`, its order amounts in `lib/order.ts`, and its sheet
-and guide merging in `lib/order-merge.ts`, each tested beside it. The seed's order
+and guide merging in `lib/order-merge.ts`, and the order history's periods in
+`lib/history.ts`, each tested beside it. The seed's order
 history ends the business day before `businessDate`'s. `lib/weather.ts` fetches a
 night's weather from Open-Meteo, also tested beside it with the network stubbed.
 `uniqueViolation` in `lib/db-errors.ts` names the unique index a failed write broke,
